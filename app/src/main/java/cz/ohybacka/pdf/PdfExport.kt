@@ -17,35 +17,34 @@ import java.io.FileOutputStream
 object PdfExport {
     private const val PT = (72.0 / 25.4).toFloat()
 
-    fun totalPages(res: CalcResult) = res.draws.sumOf { layout(it).pages }
-
     fun write(res: CalcResult, out: File) {
+        val pl = plan(res.draws) ?: throw IllegalStateException("Šablonu nelze rozložit na A4.")
+        val regs = res.draws.mapIndexed { i, d -> regMarks(d, pl.splits[i]) }
         val doc = PdfDocument()
-        var num = 1
-        for (d in res.draws) {
-            val o = layout(d)
-            val reg = regMarks(d, o)
-            var k = 0
-            for (r in 0 until o.ny) for (c in 0 until o.nx) {
-                k++
-                val wpt = Math.round(o.pw * PT).toInt()
-                val hpt = Math.round(o.ph * PT).toInt()
-                val page = doc.startPage(PdfDocument.PageInfo.Builder(wpt, hpt, num++).create())
-                val cv = page.canvas
+        pl.pages.forEachIndexed { pi, items ->
+            val wpt = Math.round(pl.pw * PT).toInt()
+            val hpt = Math.round(pl.ph * PT).toInt()
+            val page = doc.startPage(PdfDocument.PageInfo.Builder(wpt, hpt, pi + 1).create())
+            val cv = page.canvas
+            cv.save()
+            cv.scale(PT, PT)
+            for (it in items) {
+                val pc = it.p; val sp = pc.sp; val d = res.draws[pc.di]
+                val x = (PAGE_MARGIN + it.x).toFloat(); val y = (PAGE_MARGIN + it.y).toFloat()
                 cv.save()
-                cv.scale(PT, PT)
-                val x0 = c * (o.cw - OVERLAP)
-                val y0 = r * (o.ch - OVERLAP)
+                if (it.rot) { cv.translate(x + sp.h.toFloat(), y); cv.rotate(90f) } else cv.translate(x, y + LABEL_H.toFloat())
                 cv.save()
-                cv.clipRect(PAGE_MARGIN.toFloat(), PAGE_MARGIN.toFloat(), (PAGE_MARGIN + o.cw).toFloat(), (PAGE_MARGIN + o.ch).toFloat())
-                cv.translate((PAGE_MARGIN - x0).toFloat(), (PAGE_MARGIN - y0).toFloat())
+                cv.clipRect(0f, 0f, sp.w.toFloat(), sp.h.toFloat())
+                cv.translate(-sp.x0(pc.c).toFloat(), -sp.y0(pc.r).toFloat())
                 Render.drawing(cv, d)
-                Render.prims(cv, reg)
+                Render.prims(cv, regs[pc.di])
                 cv.restore()
-                Render.prims(cv, pageChrome(d, o, r, c, k))
+                Render.prims(cv, pieceChrome(d, pc))
                 cv.restore()
-                doc.finishPage(page)
             }
+            Render.prims(cv, pageFooter(pl, pi))
+            cv.restore()
+            doc.finishPage(page)
         }
         FileOutputStream(out).use { doc.writeTo(it) }
         doc.close()

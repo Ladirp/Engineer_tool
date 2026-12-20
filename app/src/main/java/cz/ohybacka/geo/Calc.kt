@@ -57,7 +57,7 @@ private fun wrapTemplate(
     val main = all.filter { it <= s1 + 1e-9 }
     var zmax = -1e9; var zmin = 1e9
     for (s in all) { zmax = maxOf(zmax, top(s)); zmin = minOf(zmin, bot(s)) }
-    val ml = 8.0; val mr = 8.0; val mt = 20.0; val mb = 16.0
+    val ml = 8.0; val mr = 8.0; val mt = 14.0; val mb = 6.0
     val w = ml + s1 + tab + mr
     val h = mt + (zmax - zmin) + mb
     fun x(s: Double) = ml + s
@@ -78,23 +78,22 @@ private fun wrapTemplate(
     for (m in pr.marks) {
         if (m.s > s1 + 1e-9) continue
         val col = if (m.kind == MarkKind.SIDE) Col.BLUE else Col.RED
-        p += Poly(listOf(Pt(x(m.s), mt - 4), Pt(x(m.s), h - mb + 4)), col, 0.3, dash(5f, 1.2f, 1f, 1.2f))
+        p += Poly(listOf(Pt(x(m.s), mt - 4), Pt(x(m.s), h - mb + 3)), col, 0.3, dash(5f, 1.2f, 1f, 1.2f))
         val an = when {
             m.s < 1e-6 -> Anchor.START
             abs(m.s - s1) < 1e-6 && tab == 0.0 -> Anchor.END
             else -> Anchor.MIDDLE
         }
         val lx = x(m.s) + when (an) { Anchor.START -> 0.8; Anchor.END -> -0.8; else -> 0.0 }
-        p += Label(lx, mt - 5.5, names.of(m.kind), 3.0, col, bold = true, anchor = an)
-        p += Label(lx, h - mb + 8, names.of(m.kind), 2.6, col, anchor = an)
+        p += Label(lx, mt - 4.8, names.of(m.kind), 2.8, col, bold = true, anchor = an)
     }
     if (midZ != null) p += Poly(listOf(Pt(x(0.0), y(midZ)), Pt(x(s1), y(midZ))), 0xFF666666.toInt(), 0.2, dash(4f, 2f))
     p += Poly(tp, width = 0.5)
     p += Poly(bp, width = 0.5)
     p += Poly(listOf(Pt(x(0.0), y(top(0.0))), Pt(x(0.0), y(bot(0.0)))), width = 0.35)
     p += Poly(listOf(Pt(x(s1), y(top(s1))), Pt(x(s1), y(bot(s1)))), width = 0.35)
-    p += Label(ml, 6.0, title, 4.0, bold = true)
-    p += Label(ml, 11.0, sub, 3.0, Col.DARK)
+    p += Label(ml, 4.6, title, 3.4, bold = true)
+    p += Label(ml + title.length * 3.4 * 0.6 + 3, 4.6, sub, 2.7, Col.DARK)
     val sl = s1 * 0.125
     if (topLabel != null) p += Label(x(sl), y(top(sl)) + 5, topLabel, 2.8, Col.DARK, anchor = Anchor.MIDDLE)
     if (botLabel != null) p += Label(x(sl), y(bot(sl)) - 2, botLabel, 2.8, Col.DARK, anchor = Anchor.MIDDLE)
@@ -159,7 +158,7 @@ fun elbow(pp: ElbowParams): CalcResult {
     )
     val steps = listOf(
         "Vytiskni šablony ve skutečné velikosti (měřítko 100 %) a přeměř kontrolní úsečku 50 mm.",
-        "Slep listy jedné šablony podle křížků: navazující list ustřihni po čáře se symbolem ✂ a přilož na předchozí list.",
+        "Vystřihni díly (A1, A2…) a slep je podle křížků: u navazujícího dílu ustřihni okraj po čárkované čáře ✂ a přilož ho na předchozí díl.",
         "Vystřihni šablonu po obrysu. Silné čáry jsou čáry řezu, modrošedá plocha je díl, který zůstává.",
         if (pp.half) "Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, překlop podél krajních čar na druhou polovinu a obkresli znovu."
         else "Obtoč šablonu kolem trubky, přelož přes podlepovací přesah tak, aby čáry navazovaly, a přilep páskou. U hranatých profilů srovnej čárkované čáry s hranami.",
@@ -245,7 +244,7 @@ fun tee(pp: TeeParams): CalcResult {
     )
     val steps = listOf(
         "Vytiskni šablony ve skutečné velikosti (měřítko 100 %) a přeměř kontrolní úsečku 50 mm.",
-        "Slep listy jedné šablony podle křížků: navazující list ustřihni po čáře ✂ a přilož.",
+        "Vystřihni díly (A1, A2…) a slep je podle křížků: u navazujícího dílu ustřihni okraj po čárkované čáře ✂ a přilož ho na předchozí díl.",
         if (pp.half) "Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu."
         else "Šablonu odbočky obtoč kolem trubky odbočky tak, aby rovná referenční čára ležela v kolmé rovině, a slep přes přesah.",
         "Červené čáry natoč do roviny obou os. Modré čáry BOK leží na boku hlavní trubky, v nejhlubším místě sedla.",

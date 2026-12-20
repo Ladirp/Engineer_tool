@@ -92,9 +92,10 @@ import cz.ohybacka.geo.ProfType
 import cz.ohybacka.geo.elbow
 import cz.ohybacka.geo.tee
 import cz.ohybacka.pdf.OVERLAP
-import cz.ohybacka.pdf.PdfExport
+import cz.ohybacka.pdf.LETTERS
+import cz.ohybacka.pdf.Split
+import cz.ohybacka.pdf.plan
 import cz.ohybacka.pdf.Render
-import cz.ohybacka.pdf.layout
 import cz.ohybacka.update.Updater
 
 private fun strokeIcon(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) =
@@ -237,6 +238,7 @@ private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Uni
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Results(vm: MainViewModel, res: CalcResult) {
+    val pl = remember(res) { plan(res.draws) }
     if (res.warnings.isNotEmpty()) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -246,7 +248,8 @@ private fun Results(vm: MainViewModel, res: CalcResult) {
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        for ((v, l) in res.stats + (PdfExport.totalPages(res).toString() to "listů A4 k tisku")) {
+        val pages = pl?.pages?.size ?: 0
+        for ((v, l) in res.stats + (pages.toString() to (if (pages == 1) "list A4 k tisku" else if (pages < 5) "listy A4 k tisku" else "listů A4 k tisku"))) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(v, style = StatValue, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -263,7 +266,7 @@ private fun Results(vm: MainViewModel, res: CalcResult) {
             drawIntoCanvas { Render.side(it.nativeCanvas, res.polys, 0f, 0f, size.width, size.height, 2.5f, a, b, line) }
         }
     }
-    for (d in res.draws) TemplateCard(d)
+    res.draws.forEachIndexed { i, d -> pl?.splits?.getOrNull(i)?.let { TemplateCard(d, i, it) } }
     Section("Postup") {
         res.steps.forEachIndexed { i, t ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -275,12 +278,12 @@ private fun Results(vm: MainViewModel, res: CalcResult) {
 }
 
 @Composable
-private fun TemplateCard(d: Drawing) {
-    val lay = remember(d) { layout(d) }
-    val n = lay.pages
+private fun TemplateCard(d: Drawing, di: Int, sp: Split) {
+    val n = sp.count
     Section(d.title) {
         Text(
-            "Rozměr ${cz.ohybacka.geo.f1(d.w)} × ${cz.ohybacka.geo.f1(d.h)} mm · $n ${if (n == 1) "list" else if (n < 5) "listy" else "listů"} A4 ${if (lay.landscape) "na šířku" else "na výšku"} (čárkovaně hranice listů)",
+            "Rozměr ${cz.ohybacka.geo.f1(d.w)} × ${cz.ohybacka.geo.f1(d.h)} mm · " +
+                if (n == 1) "vejde se vcelku na list A4" else "$n ${if (n < 5) "díly" else "dílů"} ke slepení (čárkovaně)",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Canvas(
@@ -288,15 +291,21 @@ private fun TemplateCard(d: Drawing) {
         ) {
             val s = minOf(size.width / d.w.toFloat(), size.height / d.h.toFloat())
             drawIntoCanvas { c -> val nc = c.nativeCanvas; nc.save(); nc.scale(s, s); Render.drawing(nc, d); nc.restore() }
-            for (r in 0 until lay.ny) for (c in 0 until lay.nx) {
-                drawRect(
-                    Color(0xFFC1121F).copy(alpha = .55f),
-                    topLeft = Offset((c * (lay.cw - OVERLAP)).toFloat() * s, (r * (lay.ch - OVERLAP)).toFloat() * s),
-                    size = Size(lay.cw.toFloat() * s, lay.ch.toFloat() * s),
+            var k = 0
+            for (r in 0 until sp.m) for (c in 0 until sp.k) {
+                k++
+                if (n > 1) drawRect(
+                    Color(0xFFC1121F).copy(alpha = .6f),
+                    topLeft = Offset(sp.x0(c).toFloat() * s, sp.y0(r).toFloat() * s),
+                    size = Size(sp.w.toFloat() * s, sp.h.toFloat() * s),
                     style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
                 )
             }
         }
+        if (n > 1) Text(
+            "Díly ${(1..n).joinToString(", ") { "${LETTERS[di]}$it" }} jsou na listech popsané, slepíš je podle křížků.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -415,7 +424,7 @@ fun InfoScreen(vm: MainViewModel) {
         Section("Jak tisknout a slepit") {
             val tips = listOf(
                 "V tisku zvol formát A4 a měřítko 100 % (skutečná velikost). Na každém listu přeměř kontrolní úsečku 50 mm.",
-                "Šablona delší než list se rozdělí na více listů. Navazující list ustřihni po čáře ✂ a přilož na předchozí tak, aby se křížky kryly.",
+                "Šablona delší než list se rozdělí na díly (A1, A2…), které se skládají na listy tak, aby jich bylo co nejméně. Navazující díl ustřihni po čáře ✂ a přilož na předchozí tak, aby se křížky kryly.",
                 "Plná oblast je díl, který zůstává. Silné čáry jsou čáry řezu. Červené čáry značí vnitřní a vnější stranu, modré bok.",
                 "Přesah na konci šablony slouží k podlepení, když šablonu obtočíš kolem trubky.",
                 "Poloviční šablona ušetří listy: obkreslíš ji dvakrát, podruhé překlopenou.",

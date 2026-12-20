@@ -39,6 +39,7 @@ h3{font-size:15px;margin:16px 0 0;text-transform:none}
 #side{background:var(--panel);border-radius:10px;padding:8px;margin-bottom:16px}
 #side svg{width:100%;height:auto;max-height:320px;display:block}
 #print{display:none}
+.pp{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}.pv{width:180px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}.pv.L{width:255px}.pv svg{width:100%;height:auto;display:block}.pv clipPath{}
 #postup ol{padding-left:22px}#postup li{margin-bottom:6px}
 @page{size:A4 portrait;margin:0}
 @page land{size:A4 landscape;margin:0}
@@ -113,6 +114,7 @@ h3{font-size:15px;margin:16px 0 0;text-transform:none}
  <div id="sum"></div>
  <div id="side"></div>
  <div id="cards"></div>
+ <div id="pagesprev"></div>
  <div id="postup"></div>
 </section>
 </main>
@@ -157,7 +159,7 @@ function wrapTemplate(pr,half,bot,top,o){
  const S=samples(0,s1+tab,pr),Sm=S.filter(s=>s<=s1+1e-9);
  const zb=s=>bot(s),zt=s=>top(s);
  let zmax=-1e9,zmin=1e9;for(const s of S){zmax=Math.max(zmax,zt(s));zmin=Math.min(zmin,zb(s))}
- const ML=8,MR=8,MT=20,MB=16;
+ const ML=8,MR=8,MT=14,MB=6;
  const W=ML+s1+tab+MR,H=MT+(zmax-zmin)+MB;
  const X=s=>ML+s,Y=z=>MT+(zmax-z);
  let g='';
@@ -178,11 +180,10 @@ function wrapTemplate(pr,half,bot,top,o){
  for(const m of pr.marks){
   if(m.s>s1+1e-9)continue;
   const col=m.k==='side'?'#0b4f8a':'#c1121f';
-  g+=`<line x1="${X(m.s)}" x2="${X(m.s)}" y1="${MT-4}" y2="${H-MB+4}" stroke="${col}" stroke-width=".3" stroke-dasharray="5 1.2 1 1.2"/>`;
+  g+=`<line x1="${X(m.s)}" x2="${X(m.s)}" y1="${MT-4}" y2="${H-MB+3}" stroke="${col}" stroke-width=".3" stroke-dasharray="5 1.2 1 1.2"/>`;
   const a=m.s<1e-6?'start':(Math.abs(m.s-s1)<1e-6&&!tab?'end':'middle');
   const lx=X(m.s)+(a==='start'?0.8:a==='end'?-0.8:0);
-  g+=txt(lx,MT-5.5,names[m.k],{fs:3,a,c:col,w:700});
-  g+=txt(lx,H-MB+8,names[m.k],{fs:2.6,a,c:col});
+  g+=txt(lx,MT-4.8,names[m.k],{fs:2.8,a,c:col,w:700});
  }
  if(o.midZ!=null)g+=`<line x1="${X(0)}" x2="${X(s1)}" y1="${Y(o.midZ)}" y2="${Y(o.midZ)}" stroke="#666" stroke-width=".2" stroke-dasharray="4 2"/>`;
  // řezné čáry
@@ -190,8 +191,7 @@ function wrapTemplate(pr,half,bot,top,o){
  g+=`<path d="${path(bp)}" fill="none" stroke="#000" stroke-width=".5"/>`;
  g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${Y(zt(0))}" y2="${Y(zb(0))}" stroke="#000" stroke-width=".35"/>`;
  g+=`<line x1="${X(s1)}" x2="${X(s1)}" y1="${Y(zt(s1))}" y2="${Y(zb(s1))}" stroke="#000" stroke-width=".35"/>`;
- g+=txt(ML,6,o.title,{fs:4,w:700});
- if(o.sub)g+=txt(ML,11,o.sub,{fs:3,c:'#333'});
+ g+=`<text x="${ML}" y="4.6" font-family="Arial,sans-serif" font-size="3.4"><tspan font-weight="700">${esc(o.title)}</tspan><tspan fill="#333" font-size="2.7">  ${esc(o.sub||'')}</tspan></text>`;
  if(o.topLabel)g+=txt(X(s1*0.125),Y(zt(s1*0.125))+5,o.topLabel,{fs:2.8,a:'middle',c:'#333'});
  if(o.botLabel)g+=txt(X(s1*0.125),Y(zb(s1*0.125))-2,o.botLabel,{fs:2.8,a:'middle',c:'#333'});
  return{w:W,h:H,svg:g,title:o.title};
@@ -228,7 +228,7 @@ function elbow(){
  const stats=[[f1(uhel/(2*n))+'°','úhel řezu'],[(n+1)+' ks','segmentů'],[f1(tot)+' mm','délka trubky (v ose)'],[f1(2*endOuter+(n-1)*midOuter)+' mm','délka trubky (bez spojování řezů, na vnější straně)'],[f1(pr.P)+' mm','obvod profilu']];
  const steps=[
   `Vytiskni šablony ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
-  `Slep listy jedné šablony podle křížků (u každého navazujícího listu ustřihni okraj po čáře se symbolem ✂ a přilož na předchozí list).`,
+  `Vystřihni díly (A1, A2…) a slep je podle křížků: u navazujícího dílu ustřihni okraj po čárkované čáře ✂ a přilož ho na předchozí díl.`,
   `Vystřihni šablonu po vnějším obrysu (silné čáry jsou čáry řezu, modrošedá plocha je díl, který zůstává).`,
   half?`Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, pak ji překlop podél čar VNITŘNÍ/VNĚJŠÍ strany na druhou polovinu a obkresli znovu.`:`Obtoč šablonu kolem trubky, přelož přes podlepovací přesah tak, aby čáry navazovaly, a přilep páskou. U hranatých profilů srovnej čárkované čáry s hranami.`,
   `Na všech segmentech si fixou vyznač VNITŘNÍ a VNĚJŠÍ stranu, obkresli řezné čáry a ořízni bruskou.`,
@@ -281,7 +281,7 @@ function tee(){
  const polys=[[[-halfLen,-H1/2],[halfLen,-H1/2],[halfLen,H1/2],[-halfLen,H1/2]],[P2(tB,-ex),P2(tTop,-ex),P2(tTop,ex),P2(tA,ex)]];
  const steps=[
   `Vytiskni šablony ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
-  `Slep listy jedné šablony podle křížků (navazující list ustřihni po čáře ✂ a přilož).`,
+  `Vystřihni díly (A1, A2…) a slep je podle křížků: u navazujícího dílu ustřihni okraj po čárkované čáře ✂ a přilož ho na předchozí díl.`,
   half?`Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu.`:`Šablonu odbočky obtoč kolem trubky odbočky, rovná referenční čára musí ležet v kolmé rovině, slep přes přesah.`,
   `Čáry PODÉL OSY (červené) natoč tak, aby ležely v rovině obou os; modré čáry BOK leží na boku hlavní trubky (nejhlubší místo sedla).`,
   `Šablonu otvoru přilož na hlavní trubku: modrou vodorovnou čáru na horní přímku trubky, svislou na místo osy odbočky. Papír se ohýbá po obvodu.`,
@@ -297,41 +297,79 @@ function sideSvg(polys,w,h){
  return`<svg viewBox="${x0} ${-y1} ${x1-x0} ${y1-y0}" ${w?`width="${w}" height="${h}"`:''} preserveAspectRatio="xMidYMid meet">${polys.map((p,i)=>`<path d="${path(p.map(([x,y])=>[x,-y]))}Z" fill="${i%2?'#c9d6e6':'#e6edf5'}" stroke="#10131a" stroke-width="${(x1-x0)/300}"/>`).join('')}</svg>`;
 }
 
-/* ---------- rozdělení na listy A4 ---------- */
-const OV=12;
-function layout(d){
- const opts=[{L:false,pw:210,ph:297},{L:true,pw:297,ph:210}].map(o=>{
-  const cw=o.pw-20,ch=o.ph-20-14;
-  const nx=d.w<=cw?1:Math.ceil((d.w-OV)/(cw-OV)),ny=d.h<=ch?1:Math.ceil((d.h-OV)/(ch-OV));
-  return Object.assign(o,{cw,ch,nx,ny,n:nx*ny});
- });
- return opts[1].n<opts[0].n?opts[1]:opts[0];
+/* ---------- rozdělení na díly a skládání dílů na listy A4 ---------- */
+const OV=12,PM=8,FOOT=9,LAB=5,GAP=3;
+const PAGES={P:{pw:210,ph:297},L:{pw:297,ph:210}};
+function splits(d){
+ const out=[],maxD=297-2*PM;
+ for(let k=1;k<=8;k++)for(let m=1;m<=4;m++){
+  const w=(d.w+(k-1)*OV)/k,h=(d.h+(m-1)*OV)/m;
+  if(Math.min(w,h+LAB)>210-2*PM||Math.max(w,h+LAB)>maxD)continue;
+  if(k>1&&w<OV*3||m>1&&h<OV*3)continue;
+  out.push({k,m,w,h});
+ }
+ return out;
 }
-function regMarks(d,o){
+function pack(boxes,o){
+ const UW=o.pw-2*PM,UH=o.ph-2*PM-FOOT,pages=[];let pg=null,sx=0,sy=0,sh=0;
+ for(const b of boxes){
+  const dims=[[b.bw,b.bh,false],[b.bh,b.bw,true]];let done=false;
+  if(pg){for(const[w,h,rot]of dims)if(sx+w<=UW+1e-6&&sy+h<=UH+1e-6){pg.push({b,x:sx,y:sy,rot});sx+=w+GAP;sh=Math.max(sh,h);done=true;break}}
+  if(!done&&pg){const ny=sy+sh+GAP;for(const[w,h,rot]of dims)if(w<=UW+1e-6&&ny+h<=UH+1e-6){sy=ny;sx=0;sh=h;pg.push({b,x:sx,y:sy,rot});sx=w+GAP;done=true;break}}
+  if(!done){for(const[w,h,rot]of dims)if(w<=UW+1e-6&&h<=UH+1e-6){pg=[];pages.push(pg);sx=0;sy=0;sh=h;pg.push({b,x:0,y:0,rot});sx=w+GAP;done=true;break}}
+  if(!done)return null;
+ }
+ return pages;
+}
+function plan(draws){
+ const opts=draws.map(splits);let best=null;
+ const rec=(i,ch)=>{
+  if(i===draws.length){
+   const boxes=[];ch.forEach((sp,di)=>{let n=0;for(let r=0;r<sp.m;r++)for(let c=0;c<sp.k;c++)boxes.push({di,n:++n,of:sp.k*sp.m,r,c,sp,bw:sp.w,bh:sp.h+LAB})});
+   for(const ori of['P','L']){const pages=pack(boxes,PAGES[ori]);if(!pages)continue;
+    const score=pages.length*1000+boxes.length;
+    if(!best||score<best.score)best={score,pages,ori,ch:ch.slice()}}
+   return;
+  }
+  for(const sp of opts[i]){ch.push(sp);rec(i+1,ch);ch.pop()}
+ };
+ rec(0,[]);
+ return best;
+}
+function regMarks(d,sp){
  let g='';const cr=(x,y)=>`<g stroke="#000" stroke-width=".2" fill="none"><circle cx="${x}" cy="${y}" r="2.2"/><line x1="${x-4}" x2="${x+4}" y1="${y}" y2="${y}"/><line x1="${x}" x2="${x}" y1="${y-4}" y2="${y+4}"/></g>`;
- for(let c=1;c<o.nx;c++){const xm=c*(o.cw-OV)+OV/2;for(let y=15;y<d.h-5;y+=45)g+=cr(xm,y)}
- for(let r=1;r<o.ny;r++){const ym=r*(o.ch-OV)+OV/2;for(let x=15;x<d.w-5;x+=45)g+=cr(x,ym)}
+ for(let c=1;c<sp.k;c++){const xm=c*(sp.w-OV)+OV/2;for(let y=15;y<d.h-5;y+=40)g+=cr(xm,y)}
+ for(let r=1;r<sp.m;r++){const ym=r*(sp.h-OV)+OV/2;for(let x=15;x<d.w-5;x+=40)g+=cr(x,ym)}
  return g;
 }
-function pages(d,idx){
- const o=layout(d),out=[];const reg=regMarks(d,o);let k=0;
- for(let r=0;r<o.ny;r++)for(let c=0;c<o.nx;c++){
-  k++;const x0=c*(o.cw-OV),y0=r*(o.ch-OV),id=`cp${idx}_${k}`;
-  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${o.pw}mm" height="${o.ph}mm" viewBox="0 0 ${o.pw} ${o.ph}">`;
-  s+=`<defs><clipPath id="${id}"><rect x="10" y="10" width="${o.cw}" height="${o.ch}"/></clipPath></defs>`;
-  s+=`<g clip-path="url(#${id})"><g transform="translate(${10-x0} ${10-y0})">${d.svg}${reg}</g></g>`;
-  if(c>0){s+=`<line x1="${10+OV/2}" x2="${10+OV/2}" y1="10" y2="${10+o.ch}" stroke="#000" stroke-width=".2" stroke-dasharray="3 2"/>`+txt(7.5,10+o.ch/2,'✂ ustřihnout a přiložit na list vlevo (křížky na sebe)',{fs:2.6,a:'middle',rot:-90,c:'#444'})}
-  if(r>0){s+=`<line y1="${10+OV/2}" y2="${10+OV/2}" x1="10" x2="${10+o.cw}" stroke="#000" stroke-width=".2" stroke-dasharray="3 2"/>`+txt(10+o.cw/2,8.5,'✂ ustřihnout a přiložit na list nad ním (křížky na sebe)',{fs:2.6,a:'middle',c:'#444'})}
-  const fy=o.ph-10-4;
-  s+=txt(10,fy,`Ohýbačka · ${d.title} · list ${k}/${o.n}${o.n>1?` (řada ${r+1}, sloupec ${c+1})`:''}`,{fs:3});
-  s+=txt(10,fy+4.5,'Tisknout ve skutečné velikosti 100 %',{fs:2.6,c:'#555'});
-  const rx=o.pw-10-50;
-  s+=`<g stroke="#000" stroke-width=".3"><line x1="${rx}" x2="${rx+50}" y1="${fy}" y2="${fy}"/>${[0,10,20,30,40,50].map(t=>`<line x1="${rx+t}" x2="${rx+t}" y1="${fy-(t%50?1.5:3)}" y2="${fy}"/>`).join('')}</g>`;
-  s+=txt(rx+25,fy+4.5,'kontrola měřítka: přesně 50 mm',{fs:2.6,a:'middle'});
-  s+='</svg>';
-  out.push(`<div class="page${o.L?' L':''}">${s}</div>`);
- }
- return{html:out,o};
+const LET='ABCDEFGH';
+function printPages(draws,pl,pre='p'){
+ const o=PAGES[pl.ori],reg=draws.map((d,i)=>regMarks(d,pl.ch[i]));
+ return pl.pages.map((pg,pi)=>{
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${o.pw}mm" height="${o.ph}mm" viewBox="0 0 ${o.pw} ${o.ph}"><defs>`;
+  pg.forEach((it,j)=>{s+=`<clipPath id="${pre}${pi}_${j}"><rect x="0" y="0" width="${it.b.sp.w}" height="${it.b.sp.h}"/></clipPath>`});
+  s+='</defs>';
+  pg.forEach((it,j)=>{
+   const b=it.b,sp=b.sp,d=draws[b.di],x0=b.c*(sp.w-OV),y0=b.r*(sp.h-OV),X=PM+it.x,Y=PM+it.y;
+   const tr=it.rot?`translate(${X+sp.h} ${Y}) rotate(90)`:`translate(${X} ${Y+LAB})`;
+   const id=LET[b.di]+b.n;
+   let lab=b.of>1?`${id} · ${d.title} · díl ${b.n}/${b.of}`:`${id} · ${d.title}`;
+   if(b.c>0)lab+=` · ustřihni po ✂ a přilož na ${LET[b.di]}${b.n-1}`;else if(b.r>0)lab+=` · ustřihni po ✂ a přilož na ${LET[b.di]}${b.n-sp.k}`;
+   s+=`<g transform="${tr}">`;
+   s+=`<g clip-path="url(#${pre}${pi}_${j})"><g transform="translate(${-x0} ${-y0})">${d.svg}${reg[b.di]}</g></g>`;
+   s+=`<rect x="0" y="0" width="${sp.w}" height="${sp.h}" fill="none" stroke="#bbb" stroke-width=".2"/>`;
+   if(b.c>0)s+=`<line x1="${OV/2}" x2="${OV/2}" y1="0" y2="${sp.h}" stroke="#000" stroke-width=".25" stroke-dasharray="3 2"/>`+txt(OV/2-1,sp.h-3,'✂',{fs:3.5,a:'middle'});
+   if(b.r>0)s+=`<line y1="${OV/2}" y2="${OV/2}" x1="0" x2="${sp.w}" stroke="#000" stroke-width=".25" stroke-dasharray="3 2"/>`+txt(3,OV/2-1,'✂',{fs:3.5});
+   s+=txt(0,-1.6,lab,{fs:2.8,w:700,c:'#0b4f8a'});
+   s+='</g>';
+  });
+  const fy=o.ph-PM-1.5;
+  s+=txt(PM,fy,`Ohýbačka · list ${pi+1}/${pl.pages.length} · tisknout ve skutečné velikosti 100 %`,{fs:2.8});
+  const rx=o.pw-PM-50;
+  s+=`<g stroke="#000" stroke-width=".3"><line x1="${rx}" x2="${rx+50}" y1="${fy-4}" y2="${fy-4}"/>${[0,10,20,30,40,50].map(t=>`<line x1="${rx+t}" x2="${rx+t}" y1="${fy-4-(t%50?1.5:3)}" y2="${fy-4}"/>`).join('')}</g>`;
+  s+=txt(rx+25,fy,'kontrola měřítka: přesně 50 mm',{fs:2.6,a:'middle'});
+  return`<div class="page${pl.ori==='L'?' L':''}">${s}</svg></div>`;
+ });
 }
 
 /* ---------- vykreslení ---------- */
@@ -345,17 +383,20 @@ function render(){
  let res;try{res=mode==='koleno'?elbow():tee()}catch(e){$('warn').textContent='Chyba výpočtu: '+e.message;return}
  current=res;
  $('warn').textContent=res.warn.join(' ');
- let total=0;const pg=res.draws.map((d,i)=>{const p=pages(d,i);total+=p.o.n;return p});
- $('sum').innerHTML=res.stats.map(([v,l])=>`<div><b>${esc(v)}</b>${esc(l)}</div>`).join('')+`<div><b>${total}</b>listů A4 k tisku</div>`;
+ const pl=plan(res.draws);
+ if(!pl){$('warn').textContent+=' Šablonu nelze rozložit na A4.';return}
+ const total=pl.pages.length;
+ $('sum').innerHTML=res.stats.map(([v,l])=>`<div><b>${esc(v)}</b>${esc(l)}</div>`).join('')+`<div><b>${total}</b>${total===1?'list':total<5?'listy':'listů'} A4 k tisku</div>`;
  $('side').innerHTML=sideSvg(res.polys);
  $('postup').innerHTML='<h2>Postup</h2><ol>'+res.steps.map(x=>`<li>${esc(x)}</li>`).join('')+'</ol>';
  $('cards').innerHTML=res.draws.map((d,i)=>{
-  const o=pg[i].o;let grid='';
-  for(let r=0;r<o.ny;r++)for(let c=0;c<o.nx;c++)grid+=`<rect x="${c*(o.cw-OV)}" y="${r*(o.ch-OV)}" width="${o.cw}" height="${o.ch}" fill="none" stroke="#c1121f" stroke-width=".4" stroke-dasharray="4 3" opacity=".6"/>`;
-  return`<div class="card"><p class="cap"><b>${esc(d.title)}</b> · ${f1(d.w)} × ${f1(d.h)} mm · ${o.n} ${o.n===1?'list':o.n<5?'listy':'listů'} A4 ${o.L?'na šířku':'na výšku'} (červeně hranice listů)</p><svg viewBox="-2 -2 ${d.w+4} ${d.h+4}">${d.svg}${grid}</svg></div>`;
+  const sp=pl.ch[i];let grid='',n=0;
+  for(let r=0;r<sp.m;r++)for(let c=0;c<sp.k;c++){n++;const x=c*(sp.w-OV),y=r*(sp.h-OV);grid+=`<rect x="${x}" y="${y}" width="${sp.w}" height="${sp.h}" fill="none" stroke="#c1121f" stroke-width=".5" stroke-dasharray="4 3" opacity=".7"/>`+(sp.k*sp.m>1?txt(x+sp.w/2,y+sp.h-3,LET[i]+n,{fs:6,a:'middle',c:'#c1121f',w:700}):'')}
+  const pc=sp.k*sp.m;
+  return`<div class="card"><p class="cap"><b>${esc(d.title)}</b> · ${f1(d.w)} × ${f1(d.h)} mm · ${pc===1?'vejde se vcelku':pc+(pc<5?' díly':' dílů')+' ke slepení (červeně)'}</p><svg viewBox="-2 -2 ${d.w+4} ${d.h+4}">${d.svg}${grid}</svg></div>`;
  }).join('');
-
- $('print').innerHTML=pg.map(p=>p.html.join('')).join('');
+ $('pagesprev').innerHTML=`<h2>Rozložení na listy A4 (${total})</h2><div class="pp">`+printPages(res.draws,pl,'v').map(h=>`<div class="pv${pl.ori==='L'?' L':''}">${h.replace(/width="(\d+)mm" height="(\d+)mm"/,'')}</div>`).join('')+'</div>';
+ $('print').innerHTML=printPages(res.draws,pl).join('');
  try{const st={mode};document.querySelectorAll('#form input,#form select').forEach(e=>st[e.id]=e.type==='checkbox'?e.checked:e.value);localStorage.setItem('ohybacka',JSON.stringify(st))}catch(e){}
 }
 function load(){
