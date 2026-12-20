@@ -59,7 +59,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkUpdate(silent = true)
     }
 
-    fun set(key: String, v: String) {
+    fun set(key: String, vIn: String) {
+        // úhel ohybu nejvýš 180°, úhel odbočky nejvýš 90°
+        val max = when (key) { "k-uhel" -> 180.0; "t-uhel" -> 90.0; else -> null }
+        val v = if (max != null && (vIn.replace(',', '.').toDoubleOrNull() ?: 0.0) > max) max.toInt().toString() else vIn
         fields[key] = v
         prefs.edit().putString(key, v).apply()
     }
@@ -72,7 +75,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun num(key: String): Double = fields[key]?.replace(',', '.')?.trim()?.toDoubleOrNull() ?: (defaults[key]?.toDouble() ?: 0.0)
 
     fun elbowParams() = ElbowParams(
-        elbowProf, num("k-a").coerceAtLeast(1.0), num("k-b").coerceAtLeast(1.0), num("k-uhel").coerceIn(0.5, 179.0),
+        elbowProf, num("k-a").coerceAtLeast(1.0), num("k-b").coerceAtLeast(1.0), num("k-uhel").coerceIn(0.5, 180.0),
         num("k-n").toInt().coerceIn(1, 20), num("k-r").coerceAtLeast(0.0), num("k-t").coerceAtLeast(0.0), elbowHalf,
     )
 

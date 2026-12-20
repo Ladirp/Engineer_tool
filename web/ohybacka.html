@@ -197,12 +197,14 @@ function wrapTemplate(pr,half,bot,top,o){
 
 /* ---------- koleno ---------- */
 function elbow(){
- const prof=$('k-prof').value,a=+$('k-a').value,b=+$('k-b').value,uhel=+$('k-uhel').value,n=Math.max(1,Math.round(+$('k-n').value)),R=+$('k-r').value,T=+$('k-t').value,half=$('k-pul').checked;
+ const prof=$('k-prof').value,a=+$('k-a').value,b=+$('k-b').value,uhel=Math.min(180,Math.max(0.5,+$('k-uhel').value||0)),n0=Math.max(1,Math.round(+$('k-n').value)),nMin=Math.max(1,Math.ceil(uhel/120-1e-9)),n=Math.max(n0,nMin),R=+$('k-r').value,T=+$('k-t').value,half=$('k-pul').checked;
  const pr=profile(prof,a,b);
  const beta=uhel/(2*n)*rad,t=Math.tan(beta),hw=pr.ex;
  const x=s=>pr.pt(s)[0];
  const warn=[];
- if(!(a>0)||!(uhel>0)||uhel>=180)warn.push('Zkontroluj zadané hodnoty.');
+ if(+$('k-uhel').value>180){$('k-uhel').value=180}
+ if(!(a>0))warn.push('Zkontroluj zadané hodnoty.');
+ if(n>n0)warn.push(`Pro ohyb ${f1(uhel)}° jsou potřeba aspoň ${nMin} svary, počítám s ${n}.`);
  if(R<hw&&n>1)warn.push(`Poloměr ohybu je menší než polovina profilu (${f1(hw)} mm): střední segmenty by na vnitřní straně zanikly. Zvyš poloměr nebo sniž počet svarů.`);
  if(T+(R-hw)*t<0)warn.push('Rovný konec je příliš krátký, na vnitřní straně by zanikl.');
  const sub=`${prof==='kruh'?'Ø '+f1(a):f1(a)+' × '+f1(prof==='obdelnik'?b:a)} mm · ohyb ${f1(uhel)}° · ${n} ${n===1?'svar':n<5?'svary':'svarů'} · řez pod ${f1(uhel/(2*n))}°`;

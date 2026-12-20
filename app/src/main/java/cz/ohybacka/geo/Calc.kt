@@ -110,14 +110,17 @@ private fun profText(t: ProfType, a: Double, b: Double) = when (t) {
 private fun svary(n: Int) = when { n == 1 -> "svar"; n < 5 -> "svary"; else -> "svarů" }
 
 fun elbow(pp: ElbowParams): CalcResult {
-    val n = pp.welds.coerceIn(1, 20)
+    val warn = ArrayList<String>()
+    // řez nejvýš 60° od kolmice, jinak by šablona nedávala smysl
+    val nMin = kotlin.math.ceil(pp.angle / 120.0 - 1e-9).toInt().coerceAtLeast(1)
+    val n = maxOf(pp.welds.coerceIn(1, 20), nMin)
+    if (n > pp.welds) warn += "Pro ohyb ${f1(pp.angle)}° jsou potřeba aspoň $nMin ${svary(nMin)}, počítám s $n."
     val pr = Profile(pp.prof, pp.a, pp.b)
     val cutDeg = pp.angle / (2 * n)
     val t = tan(cutDeg * RAD)
     val hw = pr.ex
     val r = pp.radius
     val tt = pp.straight
-    val warn = ArrayList<String>()
     if (r < hw && n > 1) warn += "Poloměr ohybu je menší než polovina profilu (${f1(hw)} mm): střední segmenty by na vnitřní straně zanikly. Zvyš poloměr nebo sniž počet svarů."
     if (tt + (r - hw) * t < 0) warn += "Rovný konec je příliš krátký, na vnitřní straně by zanikl."
     val sub = "${profText(pp.prof, pp.a, pp.b)} mm · ohyb ${f1(pp.angle)}° · $n ${svary(n)} · řez pod ${f1(cutDeg)}°"
