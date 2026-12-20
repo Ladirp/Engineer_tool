@@ -362,7 +362,12 @@ function load(){
 function setMode(m,r=true){mode=m==='t'?'t':'koleno';document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));if(r)render()}
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 document.querySelectorAll('#form input,#form select').forEach(e=>e.addEventListener('input',render));
-$('tisk').addEventListener('click',()=>{render();try{window.print()}catch(e){$('warn').textContent='Tisk se nepodařilo spustit, použij Ctrl+P.'}});
+let printed=false;addEventListener('beforeprint',()=>{printed=true});
+const noPrint='Tisk se tady nespustil. Tento náhled (např. v aplikaci Claude) tisk blokuje. Stáhni soubor ohybacka.html, otevři ho dvojklikem v Chrome, Edge nebo Firefoxu a pak klikni na Tisknout (nebo Ctrl+P).';
+$('tisk').addEventListener('click',()=>{render();printed=false;
+ let framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
+ try{window.print()}catch(e){$('warn').textContent=noPrint;return}
+ setTimeout(()=>{if(!printed)$('warn').textContent=noPrint+(framed?'':' Případně zkus Ctrl+P.')},1200)});
 load();render();
 }
 </script>
