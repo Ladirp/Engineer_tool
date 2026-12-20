@@ -28,20 +28,25 @@ private val Light = lightColorScheme(
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF9CC7F0), onPrimary = Color(0xFF00325A),
-    primaryContainer = Color(0xFF0B4F8A), onPrimaryContainer = Color(0xFFD3E4F5),
-    secondary = Color(0xFFB9C6D6), onSecondary = Color(0xFF243140),
-    secondaryContainer = Color(0xFF2B3746), onSecondaryContainer = Color(0xFFDDE4EE),
-    tertiary = Color(0xFFFFB3AE), onTertiary = Color(0xFF68000C),
-    tertiaryContainer = Color(0xFF93000F), onTertiaryContainer = Color(0xFFFFDAD8),
-    background = Color(0xFF0F1217), onBackground = Color(0xFFE6E9EF),
-    surface = Color(0xFF0F1217), onSurface = Color(0xFFE6E9EF),
-    surfaceContainerLowest = Color(0xFF0B0D11), surfaceContainerLow = Color(0xFF171B22),
-    surfaceContainer = Color(0xFF1B2028), surfaceContainerHigh = Color(0xFF232933),
-    surfaceVariant = Color(0xFF2A303B), onSurfaceVariant = Color(0xFFB4BCC8),
-    outline = Color(0xFF6E7785), outlineVariant = Color(0xFF353C48),
-    error = Color(0xFFFFB3AE),
+    primary = Color(0xFF8EC5FF), onPrimary = Color(0xFF00213D),
+    primaryContainer = Color(0xFF123B63), onPrimaryContainer = Color(0xFFD6E8FF),
+    secondary = Color(0xFFB4C3D6), onSecondary = Color(0xFF1F2C3B),
+    secondaryContainer = Color(0xFF263444), onSecondaryContainer = Color(0xFFD9E3F0),
+    tertiary = Color(0xFFFF8A80), onTertiary = Color(0xFF5C0009),
+    tertiaryContainer = Color(0xFF5E1218), onTertiaryContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF0B0F14), onBackground = Color(0xFFE4E8EE),
+    surface = Color(0xFF0B0F14), onSurface = Color(0xFFE4E8EE),
+    surfaceContainerLowest = Color(0xFF080B0F), surfaceContainerLow = Color(0xFF131921),
+    surfaceContainer = Color(0xFF161D26), surfaceContainerHigh = Color(0xFF1C2430),
+    surfaceContainerHighest = Color(0xFF232C39),
+    surfaceVariant = Color(0xFF232C39), onSurfaceVariant = Color(0xFFAAB4C2),
+    outline = Color(0xFF6B7686), outlineVariant = Color(0xFF2C3644),
+    error = Color(0xFFFF8A80),
 )
+
+/** Barva hlavičky: značková modrá ve světlém, hluboká noční modrá v tmavém režimu. */
+val HeaderLight = Color(0xFF0B4F8A)
+val HeaderDark = Color(0xFF0E2A45)
 
 private val Type = Typography().let {
     it.copy(
@@ -54,7 +59,11 @@ private val Type = Typography().let {
 
 val StatValue = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
+/** 0 = podle systému, 1 = světlý, 2 = tmavý */
 @Composable
-fun OhybackaTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = Type, content = content)
+fun isDark(mode: Int): Boolean = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+
+@Composable
+fun OhybackaTheme(mode: Int = 0, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (isDark(mode)) Dark else Light, typography = Type, content = content)
 }

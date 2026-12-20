@@ -43,6 +43,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var checking by mutableStateOf(false)
     var lastCheckMsg by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
+    var themeMode by mutableStateOf(0)
     var message by mutableStateOf<String?>(null)
 
     private val defaults = mapOf(
@@ -57,6 +58,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         elbowMode = PrintMode.entries.getOrElse(prefs.getInt("k-tisk", 0)) { PrintMode.FULL }
         teeMode = PrintMode.entries.getOrElse(prefs.getInt("t-tisk", 0)) { PrintMode.FULL }
         teeMainRound = prefs.getBoolean("t-hkruh", true)
+        themeMode = prefs.getInt("theme", 0)
         checkUpdate(silent = true)
     }
 
@@ -70,7 +72,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save() {
         prefs.edit().putInt("k-prof", elbowProf.ordinal).putInt("t-oprof", teeProf.ordinal)
-            .putInt("k-tisk", elbowMode.ordinal).putInt("t-tisk", teeMode.ordinal).putBoolean("t-hkruh", teeMainRound).apply()
+            .putInt("k-tisk", elbowMode.ordinal).putInt("t-tisk", teeMode.ordinal).putBoolean("t-hkruh", teeMainRound).putInt("theme", themeMode).apply()
     }
 
     fun num(key: String): Double = fields[key]?.replace(',', '.')?.trim()?.toDoubleOrNull() ?: (defaults[key]?.toDouble() ?: 0.0)

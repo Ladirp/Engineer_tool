@@ -2,6 +2,7 @@ package cz.ohybacka.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
@@ -81,6 +83,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
@@ -127,7 +130,7 @@ fun App(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val ctx = LocalContext.current
     val snack = remember { SnackbarHostState() }
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = isDark(vm.themeMode)
     var dismissed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(vm.message) { vm.message?.let { snack.showSnackbar(it); vm.message = null } }
 
@@ -137,17 +140,17 @@ fun App(vm: MainViewModel) {
                 title = {
                     Column {
                         Text("Engineer Tool", style = MaterialTheme.typography.titleLarge)
-                        Text("Ohýbačka · šablony řezů · ver. ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = (if (dark) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = .8f)))
+                        Text("Ohýbačka · šablony řezů · ver.${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = .75f))
                     }
                 },
                 actions = {
                     IconButton(onClick = { tab = 2 }) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "Návod") }
-                    IconButton(onClick = { Updater.invite(ctx) }) { Icon(Icons.Outlined.Share, "Pozvat") }
+                    IconButton(onClick = { tab = 3 }) { Icon(Icons.Outlined.PersonAdd, "Pozvat uživatele") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primary,
-                    titleContentColor = if (dark) MaterialTheme.colorScheme.onSurface else Color.White,
-                    actionIconContentColor = if (dark) MaterialTheme.colorScheme.onSurface else Color.White,
+                    containerColor = if (dark) HeaderDark else HeaderLight,
+                    titleContentColor = Color.White,
+                    actionIconContentColor = Color.White,
                 ),
             )
         },
@@ -176,10 +179,15 @@ fun App(vm: MainViewModel) {
         AlertDialog(
             onDismissRequest = { if (vm.updateProgress == null) dismissed = true },
             icon = { Icon(Icons.Outlined.SystemUpdate, null) },
-            title = { Text("Je k dispozici nová verze") },
+            title = { Text("Nová verze ver.${up.versionName}") },
             text = {
                 Column {
-                    Text("Máš verzi ${BuildConfig.VERSION_NAME}, nová je ${up.versionName}. Aktualizace se stáhne a otevře se instalace.")
+                    Text("Máš ver.${BuildConfig.VERSION_NAME}, nová je ver.${up.versionName}. Aktualizace se stáhne a otevře se instalace.")
+                    up.changes?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Co je nového:", fontWeight = FontWeight.SemiBold)
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
                     vm.updateProgress?.let {
                         Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth())
@@ -315,7 +323,7 @@ private fun TemplateCard(d: Drawing, di: Int, sp: Split) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Canvas(
-            Modifier.fillMaxWidth().aspectRatio((d.w / d.h).toFloat().coerceIn(0.3f, 8f)).clip(RoundedCornerShape(8.dp)).background(Color.White)
+            Modifier.fillMaxWidth().aspectRatio((d.w / d.h).toFloat().coerceIn(0.3f, 8f)).clip(RoundedCornerShape(8.dp)).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
         ) {
             val s = minOf(size.width / d.w.toFloat(), size.height / d.h.toFloat())
             drawIntoCanvas { c -> val nc = c.nativeCanvas; nc.save(); nc.scale(s, s); Render.drawing(nc, d); nc.restore() }
@@ -438,15 +446,20 @@ fun InfoScreen(vm: MainViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Section("Engineer Tool · Ohýbačka") {
             Text("Šablony řezů pro segmentová kolena a T-spoje z kruhových, čtvercových i obdélníkových profilů. Šablonu vytiskneš v měřítku 1:1 na A4, vystřihneš, obtočíš kolem trubky, obkreslíš a ořízneš bruskou.")
-            Text("Verze ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
+            Text("ver.${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { vm.checkUpdate(silent = false) }, enabled = !vm.checking) {
                     Icon(Icons.Outlined.SystemUpdate, null); Spacer(Modifier.width(8.dp)); Text("Zkontrolovat aktualizace")
                 }
             }
             vm.lastCheckMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            OutlinedButton(onClick = { Updater.invite(ctx) }) {
-                Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Pozvat (poslat odkaz)")
+        }
+        InviteSection()
+        Section("Vzhled") {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf("Podle systému", "Světlý", "Tmavý").forEachIndexed { i, l ->
+                    SegmentedButton(vm.themeMode == i, { vm.themeMode = i; vm.save() }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(l, maxLines = 1) }
+                }
             }
         }
         Section("Jak tisknout a slepit") {
@@ -463,4 +476,40 @@ fun InfoScreen(vm: MainViewModel) {
             }
         }
     }
+}
+
+
+@Composable
+private fun InviteSection() {
+    val ctx = LocalContext.current
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    val qr = remember { qrBitmap(Updater.apkDirect, 512) }
+    Section("Pozvat dalšího uživatele") {
+        Text("Pošli odkaz na stažení, nebo nech kamaráda naskenovat QR kód telefonem. Aplikace se mu pak bude sama aktualizovat.")
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(
+                qr, "QR kód s odkazem na stažení",
+                Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(10.dp),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { Updater.invite(ctx) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Poslat odkaz")
+            }
+            OutlinedButton(onClick = { clip.setText(androidx.compose.ui.text.AnnotatedString(Updater.apkDirect)); copied = true }, modifier = Modifier.weight(1f).height(48.dp)) {
+                Text(if (copied) "Zkopírováno" else "Kopírovat odkaz")
+            }
+        }
+        Text("Při instalaci je potřeba povolit „Instalovat neznámé aplikace“ pro prohlížeč nebo správce souborů.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun qrBitmap(text: String, size: Int): androidx.compose.ui.graphics.ImageBitmap {
+    val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size, mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val px = IntArray(size * size)
+    for (y in 0 until size) for (x in 0 until size) px[y * size + x] = if (m.get(x, y)) 0xFF10131A.toInt() else 0xFFFFFFFF.toInt()
+    bmp.setPixels(px, 0, size, 0, 0, size, size)
+    return bmp.asImageBitmap()
 }
