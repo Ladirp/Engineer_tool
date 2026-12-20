@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
@@ -82,6 +83,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
@@ -143,7 +145,7 @@ fun App(vm: MainViewModel) {
                 },
                 actions = {
                     IconButton(onClick = { tab = 2 }) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "Návod") }
-                    IconButton(onClick = { Updater.invite(ctx) }) { Icon(Icons.Outlined.Share, "Pozvat") }
+                    IconButton(onClick = { tab = 3 }) { Icon(Icons.Outlined.PersonAdd, "Pozvat uživatele") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = if (dark) HeaderDark else HeaderLight,
@@ -451,10 +453,8 @@ fun InfoScreen(vm: MainViewModel) {
                 }
             }
             vm.lastCheckMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            OutlinedButton(onClick = { Updater.invite(ctx) }) {
-                Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Pozvat (poslat odkaz)")
-            }
         }
+        InviteSection()
         Section("Vzhled") {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("Podle systému", "Světlý", "Tmavý").forEachIndexed { i, l ->
@@ -476,4 +476,40 @@ fun InfoScreen(vm: MainViewModel) {
             }
         }
     }
+}
+
+
+@Composable
+private fun InviteSection() {
+    val ctx = LocalContext.current
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    val qr = remember { qrBitmap(Updater.apkDirect, 512) }
+    Section("Pozvat dalšího uživatele") {
+        Text("Pošli odkaz na stažení, nebo nech kamaráda naskenovat QR kód telefonem. Aplikace se mu pak bude sama aktualizovat.")
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Image(
+                qr, "QR kód s odkazem na stažení",
+                Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(10.dp),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { Updater.invite(ctx) }, modifier = Modifier.weight(1f).height(48.dp)) {
+                Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Poslat odkaz")
+            }
+            OutlinedButton(onClick = { clip.setText(androidx.compose.ui.text.AnnotatedString(Updater.apkDirect)); copied = true }, modifier = Modifier.weight(1f).height(48.dp)) {
+                Text(if (copied) "Zkopírováno" else "Kopírovat odkaz")
+            }
+        }
+        Text("Při instalaci je potřeba povolit „Instalovat neznámé aplikace“ pro prohlížeč nebo správce souborů.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun qrBitmap(text: String, size: Int): androidx.compose.ui.graphics.ImageBitmap {
+    val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size, mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val px = IntArray(size * size)
+    for (y in 0 until size) for (x in 0 until size) px[y * size + x] = if (m.get(x, y)) 0xFF10131A.toInt() else 0xFFFFFFFF.toInt()
+    bmp.setPixels(px, 0, size, 0, 0, size, size)
+    return bmp.asImageBitmap()
 }
