@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
@@ -88,13 +90,20 @@ import androidx.compose.ui.unit.dp
 import cz.ohybacka.BuildConfig
 import cz.ohybacka.geo.CalcResult
 import cz.ohybacka.geo.Drawing
+import cz.ohybacka.geo.PrintMode
 import cz.ohybacka.geo.ProfType
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
 import cz.ohybacka.geo.elbow
 import cz.ohybacka.geo.tee
 import cz.ohybacka.pdf.OVERLAP
-import cz.ohybacka.pdf.PdfExport
+import cz.ohybacka.pdf.LETTERS
+import cz.ohybacka.pdf.Split
+import cz.ohybacka.pdf.plan
 import cz.ohybacka.pdf.Render
-import cz.ohybacka.pdf.layout
 import cz.ohybacka.update.Updater
 
 private fun strokeIcon(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) =
@@ -132,6 +141,7 @@ fun App(vm: MainViewModel) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = { tab = 2 }) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "Návod") }
                     IconButton(onClick = { Updater.invite(ctx) }) { Icon(Icons.Outlined.Share, "Pozvat") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -145,7 +155,8 @@ fun App(vm: MainViewModel) {
             NavigationBar {
                 NavigationBarItem(tab == 0, { tab = 0 }, { Icon(ElbowIcon, null) }, label = { Text("Koleno") })
                 NavigationBarItem(tab == 1, { tab = 1 }, { Icon(TeeIcon, null) }, label = { Text("T-spoj") })
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Outlined.Info, null) }, label = { Text("Info") })
+                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.AutoMirrored.Outlined.MenuBook, null) }, label = { Text("Návod") })
+                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Outlined.Info, null) }, label = { Text("Info") })
             }
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -154,6 +165,7 @@ fun App(vm: MainViewModel) {
             when (tab) {
                 0 -> ElbowScreen(vm)
                 1 -> TeeScreen(vm)
+                2 -> GuideScreen()
                 else -> InfoScreen(vm)
             }
         }
@@ -234,9 +246,27 @@ private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Uni
     }
 }
 
+@Composable
+private fun ModePicker(selected: PrintMode, onPick: (PrintMode) -> Unit) {
+    Text("Způsob tisku šablony", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.selectableGroup()) {
+        for (m in PrintMode.entries) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).selectable(selected == m, role = Role.RadioButton) { onPick(m) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected == m, onClick = null)
+                Spacer(Modifier.width(10.dp))
+                Text(m.label, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Results(vm: MainViewModel, res: CalcResult) {
+    val pl = remember(res) { plan(res.draws) }
     if (res.warnings.isNotEmpty()) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -246,7 +276,8 @@ private fun Results(vm: MainViewModel, res: CalcResult) {
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        for ((v, l) in res.stats + (PdfExport.totalPages(res).toString() to "listů A4 k tisku")) {
+        val pages = pl?.pages?.size ?: 0
+        for ((v, l) in res.stats + (pages.toString() to (if (pages == 1) "list A4 k tisku" else if (pages < 5) "listy A4 k tisku" else "listů A4 k tisku"))) {
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(v, style = StatValue, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -263,16 +294,24 @@ private fun Results(vm: MainViewModel, res: CalcResult) {
             drawIntoCanvas { Render.side(it.nativeCanvas, res.polys, 0f, 0f, size.width, size.height, 2.5f, a, b, line) }
         }
     }
-    for (d in res.draws) TemplateCard(d)
+    res.draws.forEachIndexed { i, d -> pl?.splits?.getOrNull(i)?.let { TemplateCard(d, i, it) } }
+    Section("Postup") {
+        res.steps.forEachIndexed { i, t ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${i + 1}.", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(t, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
 }
 
 @Composable
-private fun TemplateCard(d: Drawing) {
-    val lay = remember(d) { layout(d) }
-    val n = lay.pages
+private fun TemplateCard(d: Drawing, di: Int, sp: Split) {
+    val n = sp.count
     Section(d.title) {
         Text(
-            "Rozměr ${cz.ohybacka.geo.f1(d.w)} × ${cz.ohybacka.geo.f1(d.h)} mm · $n ${if (n == 1) "list" else if (n < 5) "listy" else "listů"} A4 ${if (lay.landscape) "na šířku" else "na výšku"} (čárkovaně hranice listů)",
+            "Rozměr ${cz.ohybacka.geo.f1(d.w)} × ${cz.ohybacka.geo.f1(d.h)} mm · " +
+                if (n == 1) "vejde se vcelku na list A4" else "$n ${if (n < 5) "díly" else "dílů"} ke slepení (čárkovaně)",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Canvas(
@@ -280,15 +319,21 @@ private fun TemplateCard(d: Drawing) {
         ) {
             val s = minOf(size.width / d.w.toFloat(), size.height / d.h.toFloat())
             drawIntoCanvas { c -> val nc = c.nativeCanvas; nc.save(); nc.scale(s, s); Render.drawing(nc, d); nc.restore() }
-            for (r in 0 until lay.ny) for (c in 0 until lay.nx) {
-                drawRect(
-                    Color(0xFFC1121F).copy(alpha = .55f),
-                    topLeft = Offset((c * (lay.cw - OVERLAP)).toFloat() * s, (r * (lay.ch - OVERLAP)).toFloat() * s),
-                    size = Size(lay.cw.toFloat() * s, lay.ch.toFloat() * s),
+            var k = 0
+            for (r in 0 until sp.m) for (c in 0 until sp.k) {
+                k++
+                if (n > 1) drawRect(
+                    Color(0xFFC1121F).copy(alpha = .6f),
+                    topLeft = Offset(sp.x0(c).toFloat() * s, sp.y0(r).toFloat() * s),
+                    size = Size(sp.w.toFloat() * s, sp.h.toFloat() * s),
                     style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
                 )
             }
         }
+        if (n > 1) Text(
+            "Díly ${(1..n).joinToString(", ") { "${LETTERS[di]}$it" }} jsou na listech popsané, slepíš je podle křížků.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -349,7 +394,7 @@ fun ElbowScreen(vm: MainViewModel) {
                     NumField(vm, "k-r", "Poloměr ohybu (osa)", "mm", m)
                     NumField(vm, "k-t", "Rovný konec", "mm", m)
                 }
-                SwitchRow("Poloviční šablona (méně listů, obkreslit 2× s překlopením)", vm.elbowHalf) { vm.elbowHalf = it; vm.save() }
+                ModePicker(vm.elbowMode) { vm.elbowMode = it; vm.save() }
             }
         }
     }
@@ -381,7 +426,7 @@ fun TeeScreen(vm: MainViewModel) {
                     NumField(vm, "t-uhel", "Úhel odbočky", "°", m)
                     NumField(vm, "t-l", "Délka (kratší strana)", "mm", m)
                 }
-                SwitchRow("Poloviční šablona odbočky", vm.teeHalf) { vm.teeHalf = it; vm.save() }
+                ModePicker(vm.teeMode) { vm.teeMode = it; vm.save() }
             }
         }
     }
@@ -407,10 +452,10 @@ fun InfoScreen(vm: MainViewModel) {
         Section("Jak tisknout a slepit") {
             val tips = listOf(
                 "V tisku zvol formát A4 a měřítko 100 % (skutečná velikost). Na každém listu přeměř kontrolní úsečku 50 mm.",
-                "Šablona delší než list se rozdělí na více listů. Navazující list ustřihni po čáře ✂ a přilož na předchozí tak, aby se křížky kryly.",
+                "Šablona delší než list se rozdělí na díly (A1, A2…), které se skládají na listy tak, aby jich bylo co nejméně. Navazující díl ustřihni po čáře ✂ a přilož na předchozí tak, aby se křížky kryly.",
                 "Plná oblast je díl, který zůstává. Silné čáry jsou čáry řezu. Červené čáry značí vnitřní a vnější stranu, modré bok.",
                 "Přesah na konci šablony slouží k podlepení, když šablonu obtočíš kolem trubky.",
-                "Poloviční šablona ušetří listy: obkreslíš ji dvakrát, podruhé překlopenou.",
+                "Způsob tisku si vybereš: celý obvod, polovina obvodu (obkreslíš ji dvakrát, podruhé překlopenou), nebo dvě poloviny zrcadlově na jednom listu (rozstřihneš je, dolní otočíš o 180° a slepíš vedle horní).",
             )
             tips.forEachIndexed { i, t ->
                 if (i > 0) HorizontalDivider()

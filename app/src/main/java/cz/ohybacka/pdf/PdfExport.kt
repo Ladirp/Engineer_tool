@@ -1,7 +1,5 @@
 package cz.ohybacka.pdf
 
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -10,9 +8,6 @@ import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
-import android.text.Layout as TextLayout
-import android.text.StaticLayout
-import android.text.TextPaint
 import cz.ohybacka.geo.CalcResult
 import java.io.File
 import java.io.FileInputStream
@@ -22,79 +17,37 @@ import java.io.FileOutputStream
 object PdfExport {
     private const val PT = (72.0 / 25.4).toFloat()
 
-    fun totalPages(res: CalcResult) = 1 + res.draws.sumOf { layout(it).pages }
-
     fun write(res: CalcResult, out: File) {
+        val pl = plan(res.draws) ?: throw IllegalStateException("Šablonu nelze rozložit na A4.")
+        val regs = res.draws.mapIndexed { i, d -> regMarks(d, pl.splits[i]) }
         val doc = PdfDocument()
-        var num = 1
-        // úvodní list s postupem
-        run {
-            val page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, num++).create())
-            cover(page.canvas, res)
-            doc.finishPage(page)
-        }
-        for (d in res.draws) {
-            val o = layout(d)
-            val reg = regMarks(d, o)
-            var k = 0
-            for (r in 0 until o.ny) for (c in 0 until o.nx) {
-                k++
-                val wpt = Math.round(o.pw * PT).toInt()
-                val hpt = Math.round(o.ph * PT).toInt()
-                val page = doc.startPage(PdfDocument.PageInfo.Builder(wpt, hpt, num++).create())
-                val cv = page.canvas
+        pl.pages.forEachIndexed { pi, items ->
+            val wpt = Math.round(pl.pw * PT).toInt()
+            val hpt = Math.round(pl.ph * PT).toInt()
+            val page = doc.startPage(PdfDocument.PageInfo.Builder(wpt, hpt, pi + 1).create())
+            val cv = page.canvas
+            cv.save()
+            cv.scale(PT, PT)
+            for (it in items) {
+                val pc = it.p; val sp = pc.sp; val d = res.draws[pc.di]
+                val x = (PAGE_MARGIN + it.x).toFloat(); val y = (PAGE_MARGIN + it.y).toFloat()
                 cv.save()
-                cv.scale(PT, PT)
-                val x0 = c * (o.cw - OVERLAP)
-                val y0 = r * (o.ch - OVERLAP)
+                if (it.rot) { cv.translate(x + sp.h.toFloat(), y); cv.rotate(90f) } else cv.translate(x, y + LABEL_H.toFloat())
                 cv.save()
-                cv.clipRect(PAGE_MARGIN.toFloat(), PAGE_MARGIN.toFloat(), (PAGE_MARGIN + o.cw).toFloat(), (PAGE_MARGIN + o.ch).toFloat())
-                cv.translate((PAGE_MARGIN - x0).toFloat(), (PAGE_MARGIN - y0).toFloat())
+                cv.clipRect(0f, 0f, sp.w.toFloat(), sp.h.toFloat())
+                cv.translate(-sp.x0(pc.c).toFloat(), -sp.y0(pc.r).toFloat())
                 Render.drawing(cv, d)
-                Render.prims(cv, reg)
+                Render.prims(cv, regs[pc.di])
                 cv.restore()
-                Render.prims(cv, pageChrome(d, o, r, c, k))
+                Render.prims(cv, pieceChrome(d, pc))
                 cv.restore()
-                doc.finishPage(page)
             }
+            Render.prims(cv, pageFooter(pl, pi))
+            cv.restore()
+            doc.finishPage(page)
         }
         FileOutputStream(out).use { doc.writeTo(it) }
         doc.close()
-    }
-
-    private fun cover(c: android.graphics.Canvas, res: CalcResult) {
-        val left = 42f
-        var y = 60f
-        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF000000.toInt() }
-        tp.textSize = 20f; tp.typeface = Typeface.DEFAULT_BOLD
-        c.drawText("Ohýbačka – ${res.title}", left, y, tp)
-        y += 26f
-        tp.textSize = 10.5f
-        val line = Paint().apply { color = 0xFFCCCCCC.toInt(); strokeWidth = 0.5f }
-        for ((k, v) in res.params) {
-            tp.typeface = Typeface.DEFAULT
-            c.drawText(k, left, y, tp)
-            tp.typeface = Typeface.DEFAULT_BOLD
-            c.drawText(v, left + 230f, y, tp)
-            c.drawLine(left, y + 4f, left + 511f, y + 4f, line)
-            y += 17f
-        }
-        y += 6f
-        Render.side(c, res.polys, left, y, 511f, 220f, 0.8f, 0xFFE6EDF5.toInt(), 0xFFC9D6E6.toInt(), 0xFF10131A.toInt())
-        y += 236f
-        tp.typeface = Typeface.DEFAULT_BOLD
-        c.drawText("Postup", left, y, tp)
-        y += 8f
-        tp.typeface = Typeface.DEFAULT
-        val txt = res.steps.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n") +
-            "\n\nŠablony: " + res.draws.joinToString(", ") { "${it.title} – ${layout(it).pages} ${if (layout(it).pages == 1) "list" else "listy"}" } + "."
-        val sl = StaticLayout.Builder.obtain(txt, 0, txt.length, tp, 511)
-            .setAlignment(TextLayout.Alignment.ALIGN_NORMAL).setLineSpacing(2f, 1f).build()
-        c.save(); c.translate(left, y); sl.draw(c); c.restore()
-        // kontrolní úsečka (mm)
-        c.save(); c.scale(PT, PT)
-        Render.prims(c, rulerPrims(15.0, 297.0 - 16.0))
-        c.restore()
     }
 }
 
