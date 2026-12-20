@@ -41,9 +41,9 @@ data class TeeParams(
 
 /** Způsob tisku šablony. */
 enum class PrintMode(val label: String) {
-    FULL("Celý obvod (jedna šablona kolem dokola)"),
-    HALF("Polovina obvodu (obkreslit 2× s překlopením)"),
-    PAIR("Dvě poloviny zrcadlově na jednom listu"),
+    FULL("Celý profil (bez kompromisů, více listů)"),
+    PAIR("Dvě poloviny zrcadlené přes vodorovnou osu (úspora papíru, slepit)"),
+    HALF("Jen polovina (obkreslit 2× s překlopením)"),
 }
 
 private class Names(val inn: String, val out: String, val side: String) {

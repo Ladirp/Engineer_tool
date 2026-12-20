@@ -84,7 +84,7 @@ h3{font-size:15px;margin:16px 0 0;text-transform:none}
    <div><label for="k-t">Rovný konec (mm)</label><input id="k-t" type="number" min="0" step="1" value="40"></div>
   </div>
   <label for="k-tisk">Způsob tisku šablony</label>
-  <select id="k-tisk"><option value="full">Celý obvod (jedna šablona kolem dokola)</option><option value="half">Polovina obvodu (obkreslit 2× s překlopením)</option><option value="pair">Dvě poloviny zrcadlově na jednom listu</option></select>
+  <select id="k-tisk"><option value="full">Celý profil (bez kompromisů, více listů)</option><option value="pair">Dvě poloviny zrcadlené přes vodorovnou osu (úspora papíru, slepit)</option><option value="half">Jen polovina (obkreslit 2× s překlopením)</option></select>
  </fieldset>
  <fieldset id="f-t" hidden>
   <h3>Hlavní (průběžná) trubka</h3>
@@ -106,7 +106,7 @@ h3{font-size:15px;margin:16px 0 0;text-transform:none}
    <div><label for="t-l">Délka odbočky, kratší strana (mm)</label><input id="t-l" type="number" min="0" step="1" value="40"></div>
   </div>
   <label for="t-tisk">Způsob tisku šablony odbočky</label>
-  <select id="t-tisk"><option value="full">Celý obvod</option><option value="half">Polovina obvodu (obkreslit 2× s překlopením)</option><option value="pair">Dvě poloviny zrcadlově na jednom listu</option></select>
+  <select id="t-tisk"><option value="full">Celý profil (bez kompromisů, více listů)</option><option value="pair">Dvě poloviny zrcadlené přes vodorovnou osu (úspora papíru, slepit)</option><option value="half">Jen polovina (obkreslit 2× s překlopením)</option></select>
  </fieldset>
  <p id="warn"></p>
  <button type="button" id="tisk">Tisknout šablony (A4)</button>
