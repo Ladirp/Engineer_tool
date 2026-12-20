@@ -11,7 +11,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class UpdateInfo(val versionCode: Int, val versionName: String, val apkUrl: String, val notes: String)
+data class UpdateInfo(val versionCode: Int, val versionName: String, val apkUrl: String, val notes: String, val changes: String? = null)
 
 object Updater {
     const val TAG = "Latest&Greatest"
@@ -35,10 +35,12 @@ object Updater {
             var apk: String? = null
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
-                if (a.optString("name").endsWith(".apk")) { apk = a.optString("browser_download_url"); break }
+                if (a.optString("name") == "engineer-tool.apk") { apk = a.optString("browser_download_url"); break }
+                if (apk == null && a.optString("name").endsWith(".apk")) apk = a.optString("browser_download_url")
             }
             if (apk == null || code <= BuildConfig.VERSION_CODE) return null
-            return UpdateInfo(code, name, apk, body)
+            val changes = body.substringAfter("Změny:", "").substringBefore("\n\n").trim().ifBlank { null }
+            return UpdateInfo(code, name, apk, body, changes)
         } finally {
             con.disconnect()
         }

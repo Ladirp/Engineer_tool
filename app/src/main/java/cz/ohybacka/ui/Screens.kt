@@ -2,6 +2,7 @@ package cz.ohybacka.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,7 +128,7 @@ fun App(vm: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val ctx = LocalContext.current
     val snack = remember { SnackbarHostState() }
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = isDark(vm.themeMode)
     var dismissed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(vm.message) { vm.message?.let { snack.showSnackbar(it); vm.message = null } }
 
@@ -137,7 +138,7 @@ fun App(vm: MainViewModel) {
                 title = {
                     Column {
                         Text("Engineer Tool", style = MaterialTheme.typography.titleLarge)
-                        Text("Ohýbačka · šablony řezů · ver. ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = (if (dark) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = .8f)))
+                        Text("Ohýbačka · šablony řezů · ver.${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = .75f))
                     }
                 },
                 actions = {
@@ -145,9 +146,9 @@ fun App(vm: MainViewModel) {
                     IconButton(onClick = { Updater.invite(ctx) }) { Icon(Icons.Outlined.Share, "Pozvat") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primary,
-                    titleContentColor = if (dark) MaterialTheme.colorScheme.onSurface else Color.White,
-                    actionIconContentColor = if (dark) MaterialTheme.colorScheme.onSurface else Color.White,
+                    containerColor = if (dark) HeaderDark else HeaderLight,
+                    titleContentColor = Color.White,
+                    actionIconContentColor = Color.White,
                 ),
             )
         },
@@ -176,10 +177,15 @@ fun App(vm: MainViewModel) {
         AlertDialog(
             onDismissRequest = { if (vm.updateProgress == null) dismissed = true },
             icon = { Icon(Icons.Outlined.SystemUpdate, null) },
-            title = { Text("Je k dispozici nová verze") },
+            title = { Text("Nová verze ver.${up.versionName}") },
             text = {
                 Column {
-                    Text("Máš verzi ${BuildConfig.VERSION_NAME}, nová je ${up.versionName}. Aktualizace se stáhne a otevře se instalace.")
+                    Text("Máš ver.${BuildConfig.VERSION_NAME}, nová je ver.${up.versionName}. Aktualizace se stáhne a otevře se instalace.")
+                    up.changes?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Co je nového:", fontWeight = FontWeight.SemiBold)
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
                     vm.updateProgress?.let {
                         Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth())
@@ -315,7 +321,7 @@ private fun TemplateCard(d: Drawing, di: Int, sp: Split) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Canvas(
-            Modifier.fillMaxWidth().aspectRatio((d.w / d.h).toFloat().coerceIn(0.3f, 8f)).clip(RoundedCornerShape(8.dp)).background(Color.White)
+            Modifier.fillMaxWidth().aspectRatio((d.w / d.h).toFloat().coerceIn(0.3f, 8f)).clip(RoundedCornerShape(8.dp)).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
         ) {
             val s = minOf(size.width / d.w.toFloat(), size.height / d.h.toFloat())
             drawIntoCanvas { c -> val nc = c.nativeCanvas; nc.save(); nc.scale(s, s); Render.drawing(nc, d); nc.restore() }
@@ -438,7 +444,7 @@ fun InfoScreen(vm: MainViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Section("Engineer Tool · Ohýbačka") {
             Text("Šablony řezů pro segmentová kolena a T-spoje z kruhových, čtvercových i obdélníkových profilů. Šablonu vytiskneš v měřítku 1:1 na A4, vystřihneš, obtočíš kolem trubky, obkreslíš a ořízneš bruskou.")
-            Text("Verze ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
+            Text("ver.${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { vm.checkUpdate(silent = false) }, enabled = !vm.checking) {
                     Icon(Icons.Outlined.SystemUpdate, null); Spacer(Modifier.width(8.dp)); Text("Zkontrolovat aktualizace")
@@ -447,6 +453,13 @@ fun InfoScreen(vm: MainViewModel) {
             vm.lastCheckMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             OutlinedButton(onClick = { Updater.invite(ctx) }) {
                 Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Pozvat (poslat odkaz)")
+            }
+        }
+        Section("Vzhled") {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf("Podle systému", "Světlý", "Tmavý").forEachIndexed { i, l ->
+                    SegmentedButton(vm.themeMode == i, { vm.themeMode = i; vm.save() }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(l, maxLines = 1) }
+                }
             }
         }
         Section("Jak tisknout a slepit") {

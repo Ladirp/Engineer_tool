@@ -13,7 +13,7 @@ Android aplikace (a webová verze) pro **šablony řezů trubek a profilů**. Š
 Nejnovější APK: [Releases → Latest&Greatest](../../releases/tag/Latest%26Greatest) (soubor `engineer-tool.apk`). Při instalaci povol „Instalovat neznámé aplikace“.
 
 ## Verze
-Každý push do `main` sestaví APK v GitHub Actions a vydá ho jako `ver.0.N`, kde N je pořadové číslo sestavení.
+Každý push do `main` sestaví APK v GitHub Actions a vydá ho jako `ver.0.N` (vlastní vydání se seznamem změn), N je pořadové číslo sestavení. Vydání `Latest&Greatest` vždy obsahuje nejnovější verzi.
 
 ## Webová verze
 `web/ohybacka.html` – otevři v prohlížeči na PC a tiskni přes Ctrl+P (měřítko 100 %).

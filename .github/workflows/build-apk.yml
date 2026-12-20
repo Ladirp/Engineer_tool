@@ -20,6 +20,8 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -53,20 +55,32 @@ jobs:
           name: engineer-tool-0.${{ github.run_number }}
           path: engineer-tool.apk
 
-      - name: Vydat na GitHub Releases (Latest&Greatest)
+      - name: Vydat na GitHub Releases (ver.0.N a Latest&Greatest)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VER="ver.0.${VERSION_CODE}"
+          PREV=$(git tag --list 'ver.0.*' --sort=-v:refname | head -n1)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD"; fi
+          CHANGES=$(git log --no-merges --pretty='- %s' $RANGE | grep -v '^- Merge' | head -n 30)
+          [ -z "$CHANGES" ] && CHANGES="- drobné úpravy"
+          cp engineer-tool.apk "engineer-tool-${VER}.apk"
+          {
+            echo "Engineer Tool – Ohýbačka"
+            echo
+            echo "Verze: 0.${VERSION_CODE}"
+            echo "versionCode: ${VERSION_CODE}"
+            echo "Commit: ${GITHUB_SHA::7}"
+            echo
+            echo "Změny:"
+            echo "$CHANGES"
+            echo
+            echo "Stáhni soubor APK a nainstaluj (povol „Instalovat neznámé aplikace“)."
+          } > notes.md
+          # trvalé vydání této verze
+          gh release create "$VER" "engineer-tool-${VER}.apk" --title "Engineer Tool ${VER}" --notes-file notes.md --target "$GITHUB_SHA" --latest=false
+          # pevný odkaz na nejnovější verzi
           TAG='Latest&Greatest'
           gh release delete "$TAG" --cleanup-tag -y || true
           git push origin ":refs/tags/$TAG" || true
-          cat > notes.md <<NOTES
-          Engineer Tool – Ohýbačka
-
-          Verze: 0.${VERSION_CODE}
-          versionCode: ${VERSION_CODE}
-          Commit: ${GITHUB_SHA::7}
-
-          Stáhni soubor engineer-tool.apk a nainstaluj (povol „Instalovat neznámé aplikace“).
-          NOTES
-          gh release create "$TAG" engineer-tool.apk --title "Engineer Tool ver.0.${VERSION_CODE}" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          gh release create "$TAG" engineer-tool.apk "engineer-tool-${VER}.apk" --title "Engineer Tool ${VER} (nejnovější)" --notes-file notes.md --target "$GITHUB_SHA" --latest
