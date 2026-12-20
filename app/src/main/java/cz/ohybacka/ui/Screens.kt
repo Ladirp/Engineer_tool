@@ -90,7 +90,13 @@ import androidx.compose.ui.unit.dp
 import cz.ohybacka.BuildConfig
 import cz.ohybacka.geo.CalcResult
 import cz.ohybacka.geo.Drawing
+import cz.ohybacka.geo.PrintMode
 import cz.ohybacka.geo.ProfType
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.semantics.Role
 import cz.ohybacka.geo.elbow
 import cz.ohybacka.geo.tee
 import cz.ohybacka.pdf.OVERLAP
@@ -240,6 +246,23 @@ private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Uni
     }
 }
 
+@Composable
+private fun ModePicker(selected: PrintMode, onPick: (PrintMode) -> Unit) {
+    Text("Způsob tisku šablony", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.selectableGroup()) {
+        for (m in PrintMode.entries) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).selectable(selected == m, role = Role.RadioButton) { onPick(m) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected == m, onClick = null)
+                Spacer(Modifier.width(10.dp))
+                Text(m.label, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Results(vm: MainViewModel, res: CalcResult) {
@@ -371,7 +394,7 @@ fun ElbowScreen(vm: MainViewModel) {
                     NumField(vm, "k-r", "Poloměr ohybu (osa)", "mm", m)
                     NumField(vm, "k-t", "Rovný konec", "mm", m)
                 }
-                SwitchRow("Poloviční šablona (méně listů, obkreslit 2× s překlopením)", vm.elbowHalf) { vm.elbowHalf = it; vm.save() }
+                ModePicker(vm.elbowMode) { vm.elbowMode = it; vm.save() }
             }
         }
     }
@@ -403,7 +426,7 @@ fun TeeScreen(vm: MainViewModel) {
                     NumField(vm, "t-uhel", "Úhel odbočky", "°", m)
                     NumField(vm, "t-l", "Délka (kratší strana)", "mm", m)
                 }
-                SwitchRow("Poloviční šablona odbočky", vm.teeHalf) { vm.teeHalf = it; vm.save() }
+                ModePicker(vm.teeMode) { vm.teeMode = it; vm.save() }
             }
         }
     }
@@ -432,7 +455,7 @@ fun InfoScreen(vm: MainViewModel) {
                 "Šablona delší než list se rozdělí na díly (A1, A2…), které se skládají na listy tak, aby jich bylo co nejméně. Navazující díl ustřihni po čáře ✂ a přilož na předchozí tak, aby se křížky kryly.",
                 "Plná oblast je díl, který zůstává. Silné čáry jsou čáry řezu. Červené čáry značí vnitřní a vnější stranu, modré bok.",
                 "Přesah na konci šablony slouží k podlepení, když šablonu obtočíš kolem trubky.",
-                "Poloviční šablona ušetří listy: obkreslíš ji dvakrát, podruhé překlopenou.",
+                "Způsob tisku si vybereš: celý obvod, polovina obvodu (obkreslíš ji dvakrát, podruhé překlopenou), nebo dvě poloviny zrcadlově na jednom listu (rozstřihneš je, dolní otočíš o 180° a slepíš vedle horní).",
             )
             tips.forEachIndexed { i, t ->
                 if (i > 0) HorizontalDivider()

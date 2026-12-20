@@ -24,7 +24,7 @@ data class ElbowParams(
     val welds: Int = 3,
     val radius: Double = 130.0,
     val straight: Double = 40.0,
-    val half: Boolean = false,
+    val mode: PrintMode = PrintMode.FULL,
 )
 
 data class TeeParams(
@@ -36,8 +36,15 @@ data class TeeParams(
     val b: Double = 60.0,
     val angle: Double = 90.0,
     val length: Double = 40.0,
-    val half: Boolean = false,
+    val mode: PrintMode = PrintMode.FULL,
 )
+
+/** Způsob tisku šablony. */
+enum class PrintMode(val label: String) {
+    FULL("Celý obvod (jedna šablona kolem dokola)"),
+    HALF("Polovina obvodu (obkreslit 2× s překlopením)"),
+    PAIR("Dvě poloviny zrcadlově na jednom listu"),
+}
 
 private class Names(val inn: String, val out: String, val side: String) {
     fun of(k: MarkKind) = when (k) { MarkKind.IN -> inn; MarkKind.OUT -> out; MarkKind.SIDE -> side }
@@ -45,31 +52,48 @@ private class Names(val inn: String, val out: String, val side: String) {
 
 private fun dash(vararg v: Float) = v
 
+/** Zrcadlení přes vodorovnou čáru y = yb; texty vzhůru nohama (po otočení dílu o 180° se čtou správně). */
+private fun mirror(list: List<Prim>, yb: Double): List<Prim> = list.map { p ->
+    when (p) {
+        is Poly -> p.copy(pts = p.pts.map { Pt(it.x, 2 * yb - it.y) })
+        is Circle -> p.copy(cy = 2 * yb - p.cy)
+        is Label -> p.copy(
+            y = 2 * yb - p.y, rot = p.rot + 180.0,
+            anchor = when (p.anchor) { Anchor.START -> Anchor.END; Anchor.END -> Anchor.START; else -> Anchor.MIDDLE },
+        )
+    }
+}
+
 /** Šablona k obtočení kolem trubky: díl leží mezi křivkami bot(s) a top(s). */
 private fun wrapTemplate(
-    pr: Profile, half: Boolean, bot: (Double) -> Double, top: (Double) -> Double,
+    pr: Profile, mode: PrintMode, bot: (Double) -> Double, top: (Double) -> Double,
     title: String, sub: String, names: Names, count: Int,
-    midZ: Double? = null, topLabel: String? = null, botLabel: String? = null,
+    midZ: Double? = null, topLabel: String? = null, botLabel: String? = null, straight: Boolean = false,
 ): Drawing {
+    val pair = mode == PrintMode.PAIR && straight
+    val half = mode != PrintMode.FULL
     val s1 = if (half) pr.perimeter / 2 else pr.perimeter
     val tab = if (half) 0.0 else 12.0
     val all = pr.samples(0.0, s1 + tab)
     val main = all.filter { it <= s1 + 1e-9 }
     var zmax = -1e9; var zmin = 1e9
     for (s in all) { zmax = maxOf(zmax, top(s)); zmin = minOf(zmin, bot(s)) }
-    val ml = 8.0; val mr = 8.0; val mt = 14.0; val mb = 6.0
-    val w = ml + s1 + tab + mr
-    val h = mt + (zmax - zmin) + mb
+    val ml = if (pair) 15.0 else 8.0; val mr = 8.0
+    val mt = if (pair) 1.5 else 14.0; val mb = if (pair) 0.0 else 6.0
     fun x(s: Double) = ml + s
     fun y(z: Double) = mt + (zmax - z)
+    val yb = y(zmin)
+    val w = ml + s1 + tab + mr
+    val h = if (pair) 2 * yb else mt + (zmax - zmin) + mb
     val p = ArrayList<Prim>()
+    val texts = ArrayList<Prim>()
     val tp = main.map { Pt(x(it), y(top(it))) }
     val bp = main.map { Pt(x(it), y(bot(it))) }
     p += Poly(tp + bp.reversed(), stroke = null, fill = Col.FILL, closed = true)
     if (tab > 0) {
         p += Poly(listOf(Pt(x(s1), mt - 3), Pt(x(s1) + tab, mt - 3), Pt(x(s1) + tab, mt + zmax - zmin + 3), Pt(x(s1), mt + zmax - zmin + 3)),
             stroke = 0xFF888888.toInt(), width = 0.25, dash = dash(1.5f, 1f), fill = Col.TAB, closed = true)
-        p += Label(x(s1) + tab / 2 + 1.2, mt + (zmax - zmin) / 2, "přesah – podlepit", 2.8, 0xFF555555.toInt(), anchor = Anchor.MIDDLE, rot = 90.0)
+        texts += Label(x(s1) + tab / 2 + 1.2, mt + (zmax - zmin) / 2, "přesah – podlepit", 2.8, 0xFF555555.toInt(), anchor = Anchor.MIDDLE, rot = 90.0)
         val st = all.filter { it >= s1 - 1e-9 }
         p += Poly(st.map { Pt(x(it), y(top(it))) }, width = 0.3, dash = dash(1.2f, 0.8f))
         p += Poly(st.map { Pt(x(it), y(bot(it))) }, width = 0.3, dash = dash(1.2f, 0.8f))
@@ -78,26 +102,47 @@ private fun wrapTemplate(
     for (m in pr.marks) {
         if (m.s > s1 + 1e-9) continue
         val col = if (m.kind == MarkKind.SIDE) Col.BLUE else Col.RED
-        p += Poly(listOf(Pt(x(m.s), mt - 4), Pt(x(m.s), h - mb + 3)), col, 0.3, dash(5f, 1.2f, 1f, 1.2f))
+        val y1 = if (pair) y(top(m.s)) else mt - 4
+        val y2 = if (pair) yb else h - mb + 3
+        p += Poly(listOf(Pt(x(m.s), y1), Pt(x(m.s), y2)), col, 0.3, dash(5f, 1.2f, 1f, 1.2f))
         val an = when {
             m.s < 1e-6 -> Anchor.START
             abs(m.s - s1) < 1e-6 && tab == 0.0 -> Anchor.END
             else -> Anchor.MIDDLE
         }
         val lx = x(m.s) + when (an) { Anchor.START -> 0.8; Anchor.END -> -0.8; else -> 0.0 }
-        p += Label(lx, mt - 4.8, names.of(m.kind), 2.8, col, bold = true, anchor = an)
+        texts += Label(lx, if (pair) yb - 2 else mt - 4.8, names.of(m.kind), 2.8, col, bold = true, anchor = an)
     }
     if (midZ != null) p += Poly(listOf(Pt(x(0.0), y(midZ)), Pt(x(s1), y(midZ))), 0xFF666666.toInt(), 0.2, dash(4f, 2f))
     p += Poly(tp, width = 0.5)
     p += Poly(bp, width = 0.5)
     p += Poly(listOf(Pt(x(0.0), y(top(0.0))), Pt(x(0.0), y(bot(0.0)))), width = 0.35)
     p += Poly(listOf(Pt(x(s1), y(top(s1))), Pt(x(s1), y(bot(s1)))), width = 0.35)
-    p += Label(ml, 4.6, title, 3.4, bold = true)
-    p += Label(ml + title.length * 3.4 * 0.6 + 3, 4.6, sub, 2.7, Col.DARK)
-    val sl = s1 * 0.125
-    if (topLabel != null) p += Label(x(sl), y(top(sl)) + 5, topLabel, 2.8, Col.DARK, anchor = Anchor.MIDDLE)
-    if (botLabel != null) p += Label(x(sl), y(bot(sl)) - 2, botLabel, 2.8, Col.DARK, anchor = Anchor.MIDDLE)
-    return Drawing(w, h, p, title, count)
+    if (pair) {
+        texts += Label(x(4.0), yb - 8, title.substringBefore(" – vyrobit") + " – dvě poloviny", 3.0, bold = true)
+        texts += Label(x(4.0), yb - 12.5, "rozstřihni po rovné čáře, dolní polovinu otoč o 180° a přilož vedle horní (vnější strana k vnější)", 2.4, Col.DARK)
+        texts += Label(x(4.0), yb - 16, sub, 2.4, Col.DARK)
+    } else {
+        texts += Label(ml, 4.6, title, 3.4, bold = true)
+        texts += Label(ml + title.length * 3.4 * 0.6 + 3, 4.6, sub, 2.7, Col.DARK)
+        val sl = s1 * 0.125
+        if (topLabel != null) texts += Label(x(sl), y(top(sl)) + 5, topLabel, 2.8, Col.DARK, anchor = Anchor.MIDDLE)
+        if (botLabel != null) texts += Label(x(sl), y(bot(sl)) - 2, botLabel, 2.8, Col.DARK, anchor = Anchor.MIDDLE)
+    }
+    val out = ArrayList<Prim>(p + texts)
+    if (pair) {
+        out += mirror(p, yb)
+        out += mirror(texts.filter { it is Label && it.rot == 0.0 }, yb)
+        // přesah na lepení u dolní poloviny (po otočení bude u vnitřní strany)
+        fun ly(s: Double) = 2 * yb - y(top(s))
+        out += Poly(listOf(Pt(x(0.0), yb), Pt(x(0.0) - 12, yb), Pt(x(0.0) - 12, ly(12.0)), Pt(x(0.0), ly(0.0))),
+            0xFF888888.toInt(), 0.25, dash(1.5f, 1f), fill = Col.TAB, closed = true)
+        out += Poly(pr.samples(0.0, 12.0).map { Pt(x(0.0) - it, ly(it)) }, width = 0.3, dash = dash(1.2f, 0.8f))
+        out += Label(x(0.0) - 5, yb + 20, "přesah – podlepit", 2.6, 0xFF555555.toInt(), anchor = Anchor.MIDDLE, rot = -90.0)
+        out += Poly(listOf(Pt(x(0.0) - 12, yb), Pt(x(s1), yb)), width = 0.5)
+        out += Label(x(s1) + 1, yb + 1, "✂", 4.0)
+    }
+    return Drawing(w, h, out, title, count)
 }
 
 private fun profText(t: ProfType, a: Double, b: Double) = when (t) {
@@ -128,10 +173,10 @@ fun elbow(pp: ElbowParams): CalcResult {
     val endIn = tt + (r - hw) * t; val endOut = tt + (r + hw) * t
     val names = Names("VNITŘNÍ STRANA", "VNĚJŠÍ STRANA", "BOK")
     val draws = ArrayList<Drawing>()
-    draws += wrapTemplate(pr, pp.half, { -tt }, { s -> r * t + x(s) * t },
+    draws += wrapTemplate(pr, pp.mode, { -tt }, { s -> r * t + x(s) * t },
         "Koncový segment – vyrobit 2×", "$sub · délka vnitřní ${f1(endIn)} / vnější ${f1(endOut)} mm", names, 2,
-        topLabel = "řez – svar", botLabel = "rovný konec trubky")
-    if (n > 1) draws += wrapTemplate(pr, pp.half, { s -> -(r * t + x(s) * t) }, { s -> r * t + x(s) * t },
+        topLabel = "řez – svar", botLabel = "rovný konec trubky", straight = true)
+    if (n > 1) draws += wrapTemplate(pr, pp.mode, { s -> -(r * t + x(s) * t) }, { s -> r * t + x(s) * t },
         "Střední segment – vyrobit ${n - 1}×", "$sub · délka vnitřní ${f1(midIn)} / vnější ${f1(midOut)} mm", names, n - 1,
         midZ = 0.0, topLabel = "řez – svar", botLabel = "řez – svar")
     // boční pohled
@@ -160,7 +205,9 @@ fun elbow(pp: ElbowParams): CalcResult {
         "Vytiskni šablony ve skutečné velikosti (měřítko 100 %) a přeměř kontrolní úsečku 50 mm.",
         "Vystřihni díly (A1, A2…) a slep je podle křížků: u navazujícího dílu ustřihni okraj po čárkované čáře ✂ a přilož ho na předchozí díl.",
         "Vystřihni šablonu po obrysu. Silné čáry jsou čáry řezu, modrošedá plocha je díl, který zůstává.",
-        if (pp.half) "Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, překlop podél krajních čar na druhou polovinu a obkresli znovu."
+        if (pp.mode == PrintMode.PAIR) "Koncový segment: rozstřihni šablonu po rovné čáře, dolní polovinu otoč o 180° a přilož ji vedle horní (vnější strana k vnější), spoj páskou. Pak ji obtoč kolem trubky a přelep přes přesah." +
+            (if (n > 1) " Střední segment má poloviční šablonu: obtoč ji kolem poloviny trubky, obkresli, překlop na druhou polovinu a obkresli znovu." else "")
+        else if (pp.mode == PrintMode.HALF) "Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, překlop podél krajních čar na druhou polovinu a obkresli znovu."
         else "Obtoč šablonu kolem trubky, přelož přes podlepovací přesah tak, aby čáry navazovaly, a přilep páskou. U hranatých profilů srovnej čárkované čáry s hranami.",
         "Na všech segmentech si fixou vyznač VNITŘNÍ a VNĚJŠÍ stranu, obkresli řezné čáry a ořízni bruskou.",
         "Segmenty lze řezat za sebou z jedné trubky: každý další segment se při skládání otočí o 180° kolem své osy.",
@@ -200,9 +247,9 @@ fun tee(pp: TeeParams): CalcResult {
     val mainTxt = if (pp.mainRound) "Ø ${f1(pp.ma)}" else "${f1(pp.ma)} × ${f1(pp.mb)}"
     val sub = "odbočka ${profText(pp.prof, pp.a, pp.b)} mm na $mainTxt mm · úhel ${f1(pp.angle)}°"
     val draws = ArrayList<Drawing>()
-    draws += wrapTemplate(pr, pp.half, { 0.0 }, { s -> tt(s) - tmin + pp.length },
+    draws += wrapTemplate(pr, pp.mode, { 0.0 }, { s -> tt(s) - tmin + pp.length },
         "Odbočka – konec trubky (sedlo)", sub, names, 1,
-        topLabel = "řez – svar na hlavní trubku", botLabel = "rovná referenční čára")
+        topLabel = "řez – svar na hlavní trubku", botLabel = "rovná referenční čára", straight = true)
     // otvor v hlavní trubce
     val pts = samp.map { s ->
         val p = pr.pt(s); val t = tt(s)
@@ -245,7 +292,8 @@ fun tee(pp: TeeParams): CalcResult {
     val steps = listOf(
         "Vytiskni šablony ve skutečné velikosti (měřítko 100 %) a přeměř kontrolní úsečku 50 mm.",
         "Vystřihni díly (A1, A2…) a slep je podle křížků: u navazujícího dílu ustřihni okraj po čárkované čáře ✂ a přilož ho na předchozí díl.",
-        if (pp.half) "Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu."
+        if (pp.mode == PrintMode.PAIR) "Šablonu odbočky rozstřihni po rovné čáře, dolní polovinu otoč o 180° a přilož vedle horní, spoj páskou, obtoč kolem odbočky a přelep přes přesah."
+        else if (pp.mode == PrintMode.HALF) "Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu."
         else "Šablonu odbočky obtoč kolem trubky odbočky tak, aby rovná referenční čára ležela v kolmé rovině, a slep přes přesah.",
         "Červené čáry natoč do roviny obou os. Modré čáry BOK leží na boku hlavní trubky, v nejhlubším místě sedla.",
         "Šablonu otvoru přilož na hlavní trubku: modrou vodorovnou čáru na horní přímku trubky, svislou na místo osy odbočky. Papír se ohýbá po obvodu.",

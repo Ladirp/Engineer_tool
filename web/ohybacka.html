@@ -83,7 +83,8 @@ h3{font-size:15px;margin:16px 0 0;text-transform:none}
    <div><label for="k-r">Poloměr ohybu v ose (mm)</label><input id="k-r" type="number" min="0" step="1" value="130"></div>
    <div><label for="k-t">Rovný konec (mm)</label><input id="k-t" type="number" min="0" step="1" value="40"></div>
   </div>
-  <label class="chk"><input type="checkbox" id="k-pul"> Poloviční šablona (méně listů, obkreslit 2× s překlopením)</label>
+  <label for="k-tisk">Způsob tisku šablony</label>
+  <select id="k-tisk"><option value="full">Celý obvod (jedna šablona kolem dokola)</option><option value="half">Polovina obvodu (obkreslit 2× s překlopením)</option><option value="pair">Dvě poloviny zrcadlově na jednom listu</option></select>
  </fieldset>
  <fieldset id="f-t" hidden>
   <h3>Hlavní (průběžná) trubka</h3>
@@ -104,7 +105,8 @@ h3{font-size:15px;margin:16px 0 0;text-transform:none}
    <div><label for="t-uhel">Úhel odbočky (°)</label><input id="t-uhel" type="number" min="15" max="90" step="0.5" value="90"></div>
    <div><label for="t-l">Délka odbočky, kratší strana (mm)</label><input id="t-l" type="number" min="0" step="1" value="40"></div>
   </div>
-  <label class="chk"><input type="checkbox" id="t-pul"> Poloviční šablona odbočky</label>
+  <label for="t-tisk">Způsob tisku šablony odbočky</label>
+  <select id="t-tisk"><option value="full">Celý obvod</option><option value="half">Polovina obvodu (obkreslit 2× s překlopením)</option><option value="pair">Dvě poloviny zrcadlově na jednom listu</option></select>
  </fieldset>
  <p id="warn"></p>
  <button type="button" id="tisk">Tisknout šablony (A4)</button>
@@ -153,53 +155,73 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const txt=(x,y,s,o={})=>`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${o.fs||3.2}" font-family="Arial,sans-serif" text-anchor="${o.a||'start'}" fill="${o.c||'#000'}"${o.w?` font-weight="${o.w}"`:''}${o.rot?` transform="rotate(${o.rot} ${x.toFixed(2)} ${y.toFixed(2)})"`:''}>${esc(s)}</text>`;
 const path=pts=>'M'+pts.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L');
 
-/* ---------- šablona k obtočení kolem trubky: oblast mezi bot(s) a top(s) ---------- */
-function wrapTemplate(pr,half,bot,top,o){
+/* ---------- šablona k obtočení kolem trubky: oblast mezi bot(s) a top(s) ----------
+   mode: 'full' celý obvod, 'half' polovina (obkreslit 2× s překlopením),
+         'pair' dvě poloviny zrcadlově přes rovný konec (jen pro šablony s rovným koncem) */
+function wrapTemplate(pr,mode,bot,top,o){
+ const pair=mode==='pair'&&o.straight,half=mode!=='full';
  const s1=half?pr.P/2:pr.P,tab=half?0:12;
  const S=samples(0,s1+tab,pr),Sm=S.filter(s=>s<=s1+1e-9);
  const zb=s=>bot(s),zt=s=>top(s);
  let zmax=-1e9,zmin=1e9;for(const s of S){zmax=Math.max(zmax,zt(s));zmin=Math.min(zmin,zb(s))}
- const ML=8,MR=8,MT=14,MB=6;
- const W=ML+s1+tab+MR,H=MT+(zmax-zmin)+MB;
+ const ML=pair?15:8,MR=8,MT=pair?1.5:14,MB=pair?0:6;
  const X=s=>ML+s,Y=z=>MT+(zmax-z);
- let g='';
+ const Yb=Y(zmin),W=ML+s1+tab+MR,H=pair?2*Yb:MT+(zmax-zmin)+MB;
+ let g='';const T=[];
  const tp=Sm.map(s=>[X(s),Y(zt(s))]),bp=Sm.map(s=>[X(s),Y(zb(s))]);
  g+=`<path d="${path(tp.concat(bp.slice().reverse()))}Z" fill="#e6edf5" stroke="none"/>`;
- // přesah
  if(tab){
   g+=`<rect x="${X(s1)}" y="${MT-3}" width="${tab}" height="${zmax-zmin+6}" fill="#f6f6f6" stroke="#888" stroke-width=".25" stroke-dasharray="1.5 1"/>`;
-  g+=txt(X(s1)+tab/2+1.2,MT+(zmax-zmin)/2,'přesah – podlepit',{fs:2.8,a:'middle',rot:90,c:'#555'});
+  T.push([X(s1)+tab/2+1.2,MT+(zmax-zmin)/2,'přesah – podlepit',{fs:2.8,a:'middle',rot:90,c:'#555'}]);
   const St=S.filter(s=>s>=s1-1e-9);
   g+=`<path d="${path(St.map(s=>[X(s),Y(zt(s))]))}" fill="none" stroke="#000" stroke-width=".3" stroke-dasharray="1.2 .8"/>`;
   g+=`<path d="${path(St.map(s=>[X(s),Y(zb(s))]))}" fill="none" stroke="#000" stroke-width=".3" stroke-dasharray="1.2 .8"/>`;
  }
- // hrany profilu
  for(const c of pr.corners)if(c<s1)g+=`<line x1="${X(c)}" x2="${X(c)}" y1="${Y(zt(c))}" y2="${Y(zb(c))}" stroke="#777" stroke-width=".25" stroke-dasharray="3 1.5"/>`;
- // orientační čáry
  const names=o.names||{in:'VNITŘNÍ STRANA',out:'VNĚJŠÍ STRANA',side:'BOK'};
  for(const m of pr.marks){
   if(m.s>s1+1e-9)continue;
   const col=m.k==='side'?'#0b4f8a':'#c1121f';
-  g+=`<line x1="${X(m.s)}" x2="${X(m.s)}" y1="${MT-4}" y2="${H-MB+3}" stroke="${col}" stroke-width=".3" stroke-dasharray="5 1.2 1 1.2"/>`;
+  g+=`<line x1="${X(m.s)}" x2="${X(m.s)}" y1="${pair?Y(zt(m.s)):MT-4}" y2="${pair?Yb:H-MB+3}" stroke="${col}" stroke-width=".3" stroke-dasharray="5 1.2 1 1.2"/>`;
   const a=m.s<1e-6?'start':(Math.abs(m.s-s1)<1e-6&&!tab?'end':'middle');
   const lx=X(m.s)+(a==='start'?0.8:a==='end'?-0.8:0);
-  g+=txt(lx,MT-4.8,names[m.k],{fs:2.8,a,c:col,w:700});
+  T.push([lx,pair?Yb-2:MT-4.8,names[m.k],{fs:2.8,a,c:col,w:700}]);
  }
  if(o.midZ!=null)g+=`<line x1="${X(0)}" x2="${X(s1)}" y1="${Y(o.midZ)}" y2="${Y(o.midZ)}" stroke="#666" stroke-width=".2" stroke-dasharray="4 2"/>`;
- // řezné čáry
  g+=`<path d="${path(tp)}" fill="none" stroke="#000" stroke-width=".5"/>`;
  g+=`<path d="${path(bp)}" fill="none" stroke="#000" stroke-width=".5"/>`;
  g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${Y(zt(0))}" y2="${Y(zb(0))}" stroke="#000" stroke-width=".35"/>`;
  g+=`<line x1="${X(s1)}" x2="${X(s1)}" y1="${Y(zt(s1))}" y2="${Y(zb(s1))}" stroke="#000" stroke-width=".35"/>`;
- g+=`<text x="${ML}" y="4.6" font-family="Arial,sans-serif" font-size="3.4"><tspan font-weight="700">${esc(o.title)}</tspan><tspan fill="#333" font-size="2.7">  ${esc(o.sub||'')}</tspan></text>`;
- if(o.topLabel)g+=txt(X(s1*0.125),Y(zt(s1*0.125))+5,o.topLabel,{fs:2.8,a:'middle',c:'#333'});
- if(o.botLabel)g+=txt(X(s1*0.125),Y(zb(s1*0.125))-2,o.botLabel,{fs:2.8,a:'middle',c:'#333'});
- return{w:W,h:H,svg:g,title:o.title};
+ if(pair){
+  T.push([X(4),Yb-8,o.title.replace(/ – vyrobit.*/,'')+' – dvě poloviny',{fs:3,w:700}]);
+  T.push([X(4),Yb-12.5,'rozstřihni po rovné čáře, dolní polovinu otoč o 180° a přilož vedle horní (vnější strana k vnější)',{fs:2.4,c:'#333'}]);
+  T.push([X(4),Yb-16,o.sub||'',{fs:2.4,c:'#333'}]);
+ }else{
+  if(o.topLabel)T.push([X(s1*0.125),Y(zt(s1*0.125))+5,o.topLabel,{fs:2.8,a:'middle',c:'#333'}]);
+  if(o.botLabel)T.push([X(s1*0.125),Y(zb(s1*0.125))-2,o.botLabel,{fs:2.8,a:'middle',c:'#333'}]);
+ }
+ let svg=g+T.map(t=>txt(...t)).join('');
+ if(!pair)svg+=`<text x="${ML}" y="4.6" font-family="Arial,sans-serif" font-size="3.4"><tspan font-weight="700">${esc(o.title)}</tspan><tspan fill="#333" font-size="2.7">  ${esc(o.sub||'')}</tspan></text>`;
+ if(pair){
+  // dolní polovina: zrcadlo přes rovný konec; texty vzhůru nohama (po otočení o 180° se čtou správně)
+  svg+=`<g transform="translate(0 ${2*Yb}) scale(1 -1)">${g}</g>`;
+  const sw={start:'end',end:'start',middle:'middle'};
+  svg+=T.filter(t=>!(t[3].rot)).map(([x,y,s,op])=>{const y2=2*Yb-y;return`<g transform="rotate(180 ${x.toFixed(2)} ${y2.toFixed(2)})">${txt(x,y2,s,Object.assign({},op,{a:sw[op.a||'start']}))}</g>`}).join('');
+  // přesah na lepení u dolní poloviny (po otočení bude vpravo u vnitřní strany)
+  const Sl=samples(0,12,pr);
+  const ly=s=>2*Yb-Y(zt(s));
+  svg+=`<path d="M${X(0)} ${Yb}L${X(0)-12} ${Yb}L${X(0)-12} ${ly(12)}L${X(0)} ${ly(0)}Z" fill="#f6f6f6" stroke="#888" stroke-width=".25" stroke-dasharray="1.5 1"/>`;
+  svg+=`<path d="${path(Sl.map(s=>[X(0)-s,ly(s)]))}" fill="none" stroke="#000" stroke-width=".3" stroke-dasharray="1.2 .8"/>`;
+  svg+=`<g transform="rotate(180 ${X(0)-5} ${Yb+20})">${txt(X(0)-5,Yb+20,'přesah – podlepit',{fs:2.6,a:'middle',rot:90,c:'#555'})}</g>`;
+  // čára střihu
+  svg+=`<line x1="${X(0)-12}" x2="${X(s1)}" y1="${Yb}" y2="${Yb}" stroke="#000" stroke-width=".5"/>`+txt(X(s1)+1,Yb+1,'✂',{fs:4});
+ }
+ return{w:W,h:H,svg,title:o.title};
 }
 
 /* ---------- koleno ---------- */
 function elbow(){
- const prof=$('k-prof').value,a=+$('k-a').value,b=+$('k-b').value,uhel=Math.min(180,Math.max(0.5,+$('k-uhel').value||0)),n0=Math.max(1,Math.round(+$('k-n').value)),nMin=Math.max(1,Math.ceil(uhel/120-1e-9)),n=Math.max(n0,nMin),R=+$('k-r').value,T=+$('k-t').value,half=$('k-pul').checked;
+ const prof=$('k-prof').value,a=+$('k-a').value,b=+$('k-b').value,tm=$('k-tisk').value,half=tm!=='full',uhel=Math.min(180,Math.max(0.5,+$('k-uhel').value||0)),n0=Math.max(1,Math.round(+$('k-n').value)),nMin=Math.max(1,Math.ceil(uhel/120-1e-9)),n=Math.max(n0,nMin),R=+$('k-r').value,T=+$('k-t').value;
  const pr=profile(prof,a,b);
  const beta=uhel/(2*n)*rad,t=Math.tan(beta),hw=pr.ex;
  const x=s=>pr.pt(s)[0];
@@ -212,8 +234,8 @@ function elbow(){
  const sub=`${prof==='kruh'?'Ø '+f1(a):f1(a)+' × '+f1(prof==='obdelnik'?b:a)} mm · ohyb ${f1(uhel)}° · ${n} ${n===1?'svar':n<5?'svary':'svarů'} · řez pod ${f1(uhel/(2*n))}°`;
  const draws=[];
  const midInner=2*(R-hw)*t,midOuter=2*(R+hw)*t,endInner=T+(R-hw)*t,endOuter=T+(R+hw)*t;
- draws.push(Object.assign(wrapTemplate(pr,half,s=>-T,s=>R*t+x(s)*t,{title:`Koncový segment – vyrobit 2×`,sub:sub+` · délka vnitřní ${f1(endInner)} / vnější ${f1(endOuter)} mm`,botLabel:'rovný konec trubky',topLabel:'řez – svar'}),{count:2}));
- if(n>1)draws.push(Object.assign(wrapTemplate(pr,half,s=>-(R*t+x(s)*t),s=>R*t+x(s)*t,{title:`Střední segment – vyrobit ${n-1}×`,sub:sub+` · délka vnitřní ${f1(midInner)} / vnější ${f1(midOuter)} mm`,midZ:0,topLabel:'řez – svar',botLabel:'řez – svar'}),{count:n-1}));
+ draws.push(Object.assign(wrapTemplate(pr,tm,s=>-T,s=>R*t+x(s)*t,{straight:true,title:`Koncový segment – vyrobit 2×`,sub:sub+` · délka vnitřní ${f1(endInner)} / vnější ${f1(endOuter)} mm`,botLabel:'rovný konec trubky',topLabel:'řez – svar'}),{count:2}));
+ if(n>1)draws.push(Object.assign(wrapTemplate(pr,tm,s=>-(R*t+x(s)*t),s=>R*t+x(s)*t,{title:`Střední segment – vyrobit ${n-1}×`,sub:sub+` · délka vnitřní ${f1(midInner)} / vnější ${f1(midOuter)} mm`,midZ:0,topLabel:'řez – svar',botLabel:'řez – svar'}),{count:n-1}));
  // boční pohled
  const D=uhel*rad/n,polys=[];let c=[0,0];
  for(let j=0;j<=n;j++){
@@ -230,7 +252,7 @@ function elbow(){
   `Vytiskni šablony ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
   `Vystřihni díly (A1, A2…) a slep je podle křížků: u navazujícího dílu ustřihni okraj po čárkované čáře ✂ a přilož ho na předchozí díl.`,
   `Vystřihni šablonu po vnějším obrysu (silné čáry jsou čáry řezu, modrošedá plocha je díl, který zůstává).`,
-  half?`Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, pak ji překlop podél čar VNITŘNÍ/VNĚJŠÍ strany na druhou polovinu a obkresli znovu.`:`Obtoč šablonu kolem trubky, přelož přes podlepovací přesah tak, aby čáry navazovaly, a přilep páskou. U hranatých profilů srovnej čárkované čáry s hranami.`,
+  tm==='pair'?`Koncový segment: rozstřihni šablonu po rovné čáře, dolní polovinu otoč o 180° a přilož ji vedle horní (vnější strana k vnější), spoj páskou. Pak ji obtoč kolem trubky a přelep přes přesah.${n>1?' Střední segment má poloviční šablonu: obtoč ji kolem poloviny trubky, obkresli, překlop na druhou polovinu a obkresli znovu.':''}`:half?`Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, pak ji překlop podél čar VNITŘNÍ/VNĚJŠÍ strany na druhou polovinu a obkresli znovu.`:`Obtoč šablonu kolem trubky, přelož přes podlepovací přesah tak, aby čáry navazovaly, a přilep páskou. U hranatých profilů srovnej čárkované čáry s hranami.`,
   `Na všech segmentech si fixou vyznač VNITŘNÍ a VNĚJŠÍ stranu, obkresli řezné čáry a ořízni bruskou.`,
   `Segmenty lze řezat za sebou z jedné trubky: každý další segment se při skládání otočí o 180° kolem své osy (vnitřní strana na vnitřní).`,
   `Slícuj segmenty vnitřní stranou k sobě, nastehuj, zkontroluj úhel ${f1(uhel)}° a svař.`];
@@ -239,7 +261,7 @@ function elbow(){
 
 /* ---------- T-spoj ---------- */
 function tee(){
- const hp=$('t-hprof').value,ha=+$('t-ha').value,hb=+$('t-hb').value,op=$('t-oprof').value,oa=+$('t-oa').value,ob=+$('t-ob').value,g=+$('t-uhel').value*rad,L=+$('t-l').value,half=$('t-pul').checked;
+ const hp=$('t-hprof').value,ha=+$('t-ha').value,hb=+$('t-hb').value,op=$('t-oprof').value,oa=+$('t-oa').value,ob=+$('t-ob').value,g=+$('t-uhel').value*rad,L=+$('t-l').value,tm=$('t-tisk').value,half=tm!=='full';
  const pr=profile(op,oa,ob),warn=[];
  const r1=ha/2,W1=ha,H1=hp==='kruh'?ha:hb;
  const ok=hp==='kruh'?pr.ey<=r1+1e-9:pr.ey<=W1/2+1e-9;
@@ -252,7 +274,7 @@ function tee(){
  const names=deg>=89.99?{in:'PODÉL OSY HL. TRUBKY',out:'PODÉL OSY HL. TRUBKY',side:'BOK (sedlo)'}:{in:'OSTRÝ ÚHEL',out:'TUPÝ ÚHEL',side:'BOK (sedlo)'};
  const sub=`odbočka ${op==='kruh'?'Ø '+f1(oa):f1(oa)+' × '+f1(op==='obdelnik'?ob:oa)} mm na ${hp==='kruh'?'Ø '+f1(ha):f1(ha)+' × '+f1(hb)} mm · úhel ${f1(deg)}°`;
  const draws=[];
- draws.push(Object.assign(wrapTemplate(pr,half,s=>0,s=>tt(s)-tmin+L,{title:'Odbočka – konec trubky (sedlo)',sub,names,botLabel:'rovná referenční čára',topLabel:'řez – svar na hlavní trubku'}),{count:1}));
+ draws.push(Object.assign(wrapTemplate(pr,tm,s=>0,s=>tt(s)-tmin+L,{straight:true,title:'Odbočka – konec trubky (sedlo)',sub,names,botLabel:'rovná referenční čára',topLabel:'řez – svar na hlavní trubku'}),{count:1}));
  // otvor v hlavní trubce
  const S=samples(0,pr.P,pr);
  const pts=S.map(s=>{const[u,v]=pr.pt(s);const t=tt(s);const X=t*cg-u*sg;const A=hp==='kruh'?r1*Math.asin(Math.max(-1,Math.min(1,v/r1))):v;return[X,A]});
@@ -282,7 +304,7 @@ function tee(){
  const steps=[
   `Vytiskni šablony ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
   `Vystřihni díly (A1, A2…) a slep je podle křížků: u navazujícího dílu ustřihni okraj po čárkované čáře ✂ a přilož ho na předchozí díl.`,
-  half?`Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu.`:`Šablonu odbočky obtoč kolem trubky odbočky, rovná referenční čára musí ležet v kolmé rovině, slep přes přesah.`,
+  tm==='pair'?`Šablonu odbočky rozstřihni po rovné čáře, dolní polovinu otoč o 180° a přilož vedle horní, spoj páskou, obtoč kolem odbočky a přelep přes přesah.`:half?`Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu.`:`Šablonu odbočky obtoč kolem trubky odbočky, rovná referenční čára musí ležet v kolmé rovině, slep přes přesah.`,
   `Čáry PODÉL OSY (červené) natoč tak, aby ležely v rovině obou os; modré čáry BOK leží na boku hlavní trubky (nejhlubší místo sedla).`,
   `Šablonu otvoru přilož na hlavní trubku: modrou vodorovnou čáru na horní přímku trubky, svislou na místo osy odbočky. Papír se ohýbá po obvodu.`,
   `Obkresli, ořízni bruskou, slícuj, nastehuj a svař.`];
@@ -298,7 +320,7 @@ function sideSvg(polys,w,h){
 }
 
 /* ---------- rozdělení na díly a skládání dílů na listy A4 ---------- */
-const OV=12,PM=8,FOOT=9,LAB=5,GAP=3;
+const OV=12,PM=6,FOOT=6,LAB=4,GAP=3;
 const PAGES={P:{pw:210,ph:297},L:{pw:297,ph:210}};
 function splits(d){
  const out=[],maxD=297-2*PM;

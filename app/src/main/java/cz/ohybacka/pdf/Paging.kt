@@ -9,9 +9,9 @@ import cz.ohybacka.geo.Prim
 import cz.ohybacka.geo.Pt
 
 const val OVERLAP = 12.0
-const val PAGE_MARGIN = 8.0
-const val FOOTER = 9.0
-const val LABEL_H = 5.0
+const val PAGE_MARGIN = 6.0
+const val FOOTER = 6.0
+const val LABEL_H = 4.0
 const val GAP = 3.0
 const val LETTERS = "ABCDEFGH"
 

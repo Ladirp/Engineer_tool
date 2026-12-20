@@ -14,6 +14,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cz.ohybacka.geo.CalcResult
 import cz.ohybacka.geo.ElbowParams
+import cz.ohybacka.geo.PrintMode
 import cz.ohybacka.geo.ProfType
 import cz.ohybacka.geo.TeeParams
 import cz.ohybacka.pdf.PdfExport
@@ -31,10 +32,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Textová pole (klíč -> hodnota), aby šlo psát i desetinnou čárku. */
     val fields = mutableStateMapOf<String, String>()
     var elbowProf by mutableStateOf(ProfType.KRUH)
-    var elbowHalf by mutableStateOf(false)
+    var elbowMode by mutableStateOf(PrintMode.FULL)
     var teeMainRound by mutableStateOf(true)
     var teeProf by mutableStateOf(ProfType.KRUH)
-    var teeHalf by mutableStateOf(false)
+    var teeMode by mutableStateOf(PrintMode.FULL)
 
     var update by mutableStateOf<UpdateInfo?>(null)
     var updateProgress by mutableStateOf<Float?>(null)
@@ -53,8 +54,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         for ((k, v) in defaults) fields[k] = prefs.getString(k, v) ?: v
         elbowProf = ProfType.entries.getOrElse(prefs.getInt("k-prof", 0)) { ProfType.KRUH }
         teeProf = ProfType.entries.getOrElse(prefs.getInt("t-oprof", 0)) { ProfType.KRUH }
-        elbowHalf = prefs.getBoolean("k-pul", false)
-        teeHalf = prefs.getBoolean("t-pul", false)
+        elbowMode = PrintMode.entries.getOrElse(prefs.getInt("k-tisk", 0)) { PrintMode.FULL }
+        teeMode = PrintMode.entries.getOrElse(prefs.getInt("t-tisk", 0)) { PrintMode.FULL }
         teeMainRound = prefs.getBoolean("t-hkruh", true)
         checkUpdate(silent = true)
     }
@@ -69,20 +70,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save() {
         prefs.edit().putInt("k-prof", elbowProf.ordinal).putInt("t-oprof", teeProf.ordinal)
-            .putBoolean("k-pul", elbowHalf).putBoolean("t-pul", teeHalf).putBoolean("t-hkruh", teeMainRound).apply()
+            .putInt("k-tisk", elbowMode.ordinal).putInt("t-tisk", teeMode.ordinal).putBoolean("t-hkruh", teeMainRound).apply()
     }
 
     fun num(key: String): Double = fields[key]?.replace(',', '.')?.trim()?.toDoubleOrNull() ?: (defaults[key]?.toDouble() ?: 0.0)
 
     fun elbowParams() = ElbowParams(
         elbowProf, num("k-a").coerceAtLeast(1.0), num("k-b").coerceAtLeast(1.0), num("k-uhel").coerceIn(0.5, 180.0),
-        num("k-n").toInt().coerceIn(1, 20), num("k-r").coerceAtLeast(0.0), num("k-t").coerceAtLeast(0.0), elbowHalf,
+        num("k-n").toInt().coerceIn(1, 20), num("k-r").coerceAtLeast(0.0), num("k-t").coerceAtLeast(0.0), elbowMode,
     )
 
     fun teeParams() = TeeParams(
         teeMainRound, num("t-ha").coerceAtLeast(1.0), num("t-hb").coerceAtLeast(1.0), teeProf,
         num("t-oa").coerceAtLeast(1.0), num("t-ob").coerceAtLeast(1.0), num("t-uhel").coerceIn(15.0, 90.0),
-        num("t-l").coerceAtLeast(0.0), teeHalf,
+        num("t-l").coerceAtLeast(0.0), teeMode,
     )
 
     private suspend fun makePdf(res: CalcResult): File = withContext(Dispatchers.Default) {
