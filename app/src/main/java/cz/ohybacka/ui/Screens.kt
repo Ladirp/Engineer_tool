@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
@@ -133,6 +135,7 @@ fun App(vm: MainViewModel) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = { tab = 2 }) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "Návod") }
                     IconButton(onClick = { Updater.invite(ctx) }) { Icon(Icons.Outlined.Share, "Pozvat") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -146,7 +149,8 @@ fun App(vm: MainViewModel) {
             NavigationBar {
                 NavigationBarItem(tab == 0, { tab = 0 }, { Icon(ElbowIcon, null) }, label = { Text("Koleno") })
                 NavigationBarItem(tab == 1, { tab = 1 }, { Icon(TeeIcon, null) }, label = { Text("T-spoj") })
-                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.Outlined.Info, null) }, label = { Text("Info") })
+                NavigationBarItem(tab == 2, { tab = 2 }, { Icon(Icons.AutoMirrored.Outlined.MenuBook, null) }, label = { Text("Návod") })
+                NavigationBarItem(tab == 3, { tab = 3 }, { Icon(Icons.Outlined.Info, null) }, label = { Text("Info") })
             }
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -155,6 +159,7 @@ fun App(vm: MainViewModel) {
             when (tab) {
                 0 -> ElbowScreen(vm)
                 1 -> TeeScreen(vm)
+                2 -> GuideScreen()
                 else -> InfoScreen(vm)
             }
         }
