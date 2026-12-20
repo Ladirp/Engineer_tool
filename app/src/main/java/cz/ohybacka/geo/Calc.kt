@@ -158,7 +158,7 @@ fun elbow(pp: ElbowParams): CalcResult {
         "${f1(pr.perimeter)} mm" to "obvod profilu",
     )
     val steps = listOf(
-        "Vytiskni listy ve skutečné velikosti (měřítko 100 %) a přeměř kontrolní úsečku 50 mm.",
+        "Vytiskni šablony ve skutečné velikosti (měřítko 100 %) a přeměř kontrolní úsečku 50 mm.",
         "Slep listy jedné šablony podle křížků: navazující list ustřihni po čáře se symbolem ✂ a přilož na předchozí list.",
         "Vystřihni šablonu po obrysu. Silné čáry jsou čáry řezu, modrošedá plocha je díl, který zůstává.",
         if (pp.half) "Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, překlop podél krajních čar na druhou polovinu a obkresli znovu."
@@ -244,7 +244,7 @@ fun tee(pp: TeeParams): CalcResult {
         listOf(p2(tb, -ex), p2(ttop, -ex), p2(ttop, ex), p2(ta, ex)),
     )
     val steps = listOf(
-        "Vytiskni listy ve skutečné velikosti (měřítko 100 %) a přeměř kontrolní úsečku 50 mm.",
+        "Vytiskni šablony ve skutečné velikosti (měřítko 100 %) a přeměř kontrolní úsečku 50 mm.",
         "Slep listy jedné šablony podle křížků: navazující list ustřihni po čáře ✂ a přilož.",
         if (pp.half) "Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu."
         else "Šablonu odbočky obtoč kolem trubky odbočky tak, aby rovná referenční čára ležela v kolmé rovině, a slep přes přesah.",

@@ -39,6 +39,7 @@ h3{font-size:15px;margin:16px 0 0;text-transform:none}
 #side{background:var(--panel);border-radius:10px;padding:8px;margin-bottom:16px}
 #side svg{width:100%;height:auto;max-height:320px;display:block}
 #print{display:none}
+#postup ol{padding-left:22px}#postup li{margin-bottom:6px}
 @page{size:A4 portrait;margin:0}
 @page land{size:A4 landscape;margin:0}
 @media print{
@@ -112,6 +113,7 @@ h3{font-size:15px;margin:16px 0 0;text-transform:none}
  <div id="sum"></div>
  <div id="side"></div>
  <div id="cards"></div>
+ <div id="postup"></div>
 </section>
 </main>
 <div id="print"></div>
@@ -225,7 +227,7 @@ function elbow(){
  const tot=2*T+2*n*R*t;
  const stats=[[f1(uhel/(2*n))+'°','úhel řezu'],[(n+1)+' ks','segmentů'],[f1(tot)+' mm','délka trubky (v ose)'],[f1(2*endOuter+(n-1)*midOuter)+' mm','délka trubky (bez spojování řezů, na vnější straně)'],[f1(pr.P)+' mm','obvod profilu']];
  const steps=[
-  `Vytiskni listy ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
+  `Vytiskni šablony ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
   `Slep listy jedné šablony podle křížků (u každého navazujícího listu ustřihni okraj po čáře se symbolem ✂ a přilož na předchozí list).`,
   `Vystřihni šablonu po vnějším obrysu (silné čáry jsou čáry řezu, modrošedá plocha je díl, který zůstává).`,
   half?`Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, pak ji překlop podél čar VNITŘNÍ/VNĚJŠÍ strany na druhou polovinu a obkresli znovu.`:`Obtoč šablonu kolem trubky, přelož přes podlepovací přesah tak, aby čáry navazovaly, a přilep páskou. U hranatých profilů srovnej čárkované čáry s hranami.`,
@@ -278,7 +280,7 @@ function tee(){
  const halfLen=Math.max(ha,oa)*1.2+Math.abs(tTop*cg);
  const polys=[[[-halfLen,-H1/2],[halfLen,-H1/2],[halfLen,H1/2],[-halfLen,H1/2]],[P2(tB,-ex),P2(tTop,-ex),P2(tTop,ex),P2(tA,ex)]];
  const steps=[
-  `Vytiskni listy ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
+  `Vytiskni šablony ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
   `Slep listy jedné šablony podle křížků (navazující list ustřihni po čáře ✂ a přilož).`,
   half?`Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu.`:`Šablonu odbočky obtoč kolem trubky odbočky, rovná referenční čára musí ležet v kolmé rovině, slep přes přesah.`,
   `Čáry PODÉL OSY (červené) natoč tak, aby ležely v rovině obou os; modré čáry BOK leží na boku hlavní trubky (nejhlubší místo sedla).`,
@@ -344,15 +346,16 @@ function render(){
  current=res;
  $('warn').textContent=res.warn.join(' ');
  let total=0;const pg=res.draws.map((d,i)=>{const p=pages(d,i);total+=p.o.n;return p});
- $('sum').innerHTML=res.stats.map(([v,l])=>`<div><b>${esc(v)}</b>${esc(l)}</div>`).join('')+`<div><b>${total+1}</b>listů A4 k tisku</div>`;
+ $('sum').innerHTML=res.stats.map(([v,l])=>`<div><b>${esc(v)}</b>${esc(l)}</div>`).join('')+`<div><b>${total}</b>listů A4 k tisku</div>`;
  $('side').innerHTML=sideSvg(res.polys);
+ $('postup').innerHTML='<h2>Postup</h2><ol>'+res.steps.map(x=>`<li>${esc(x)}</li>`).join('')+'</ol>';
  $('cards').innerHTML=res.draws.map((d,i)=>{
   const o=pg[i].o;let grid='';
   for(let r=0;r<o.ny;r++)for(let c=0;c<o.nx;c++)grid+=`<rect x="${c*(o.cw-OV)}" y="${r*(o.ch-OV)}" width="${o.cw}" height="${o.ch}" fill="none" stroke="#c1121f" stroke-width=".4" stroke-dasharray="4 3" opacity=".6"/>`;
   return`<div class="card"><p class="cap"><b>${esc(d.title)}</b> · ${f1(d.w)} × ${f1(d.h)} mm · ${o.n} ${o.n===1?'list':o.n<5?'listy':'listů'} A4 ${o.L?'na šířku':'na výšku'} (červeně hranice listů)</p><svg viewBox="-2 -2 ${d.w+4} ${d.h+4}">${d.svg}${grid}</svg></div>`;
  }).join('');
- const info=`<div class="page"><div class="info"><h1>Ohýbačka – ${esc(res.title)}</h1><table>${res.params.map(([k,v])=>`<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table><div class="sv">${sideSvg(res.polys,'180mm','80mm')}</div><b>Postup</b><ol>${res.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p>Šablony: ${res.draws.map((d,i)=>esc(d.title)+' – '+pg[i].o.n+' '+(pg[i].o.n===1?'list':'listy')).join(', ')}.</p><svg width="70mm" height="12mm" viewBox="0 0 70 12"><g stroke="#000" stroke-width=".3"><line x1="0" x2="50" y1="4" y2="4"/>${[0,10,20,30,40,50].map(t=>`<line x1="${t}" x2="${t}" y1="${t%50?2.5:1}" y2="4"/>`).join('')}</g>${txt(0,9,'kontrola měřítka: přesně 50 mm',{fs:3})}</svg></div></div>`;
- $('print').innerHTML=info+pg.map(p=>p.html.join('')).join('');
+
+ $('print').innerHTML=pg.map(p=>p.html.join('')).join('');
  try{const st={mode};document.querySelectorAll('#form input,#form select').forEach(e=>st[e.id]=e.type==='checkbox'?e.checked:e.value);localStorage.setItem('ohybacka',JSON.stringify(st))}catch(e){}
 }
 function load(){

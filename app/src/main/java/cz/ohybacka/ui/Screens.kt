@@ -264,6 +264,14 @@ private fun Results(vm: MainViewModel, res: CalcResult) {
         }
     }
     for (d in res.draws) TemplateCard(d)
+    Section("Postup") {
+        res.steps.forEachIndexed { i, t ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${i + 1}.", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(t, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
 }
 
 @Composable
