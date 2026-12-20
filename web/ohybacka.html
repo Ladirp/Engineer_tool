@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ohýbačka – šablony řezů trubek</title>
+<meta name="claude:search" content="Ohýbačka draws cutting templates for bending and joining pipes and tubes from welded segments. Enter a round, square or rectangular profile, the bend angle and the number of welds, or a T-joint, and print the full-size wrap-around templates on A4 sheets. Like a lobster-back elbow and pipe saddle template calculator.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e6e9ef);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#d9dde4,#2a303b);--acc:#c1121f;--blue:#0b4f8a;--panel:light-dark(#f4f6f9,#171b22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{padding:18px 20px 8px;max-width:1300px;margin:auto}
+h1{font-size:34px;line-height:1.05;margin:0 0 4px}
+header p{margin:0;color:var(--mute)}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;max-width:1300px;margin:auto;padding:12px 20px 40px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+#form{background:var(--panel);border-radius:10px;padding:16px;align-self:start}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+fieldset{border:0;padding:0;margin:0}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 3px}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-top:12px}
+input,select{width:100%;min-height:44px;font:inherit;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:22px;min-height:22px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+h3{font-size:15px;margin:16px 0 0;text-transform:none}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#tisk{margin-top:16px;width:100%;min-height:48px;border:0;border-radius:8px;background:var(--acc);color:#fff;font:inherit;font-weight:700;font-size:17px;cursor:pointer}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+#warn{color:var(--acc);font-weight:600;font-size:14px}
+#nahled h2{font-size:20px;margin:6px 0 6px}
+#sum{display:flex;flex-wrap:wrap;gap:8px 22px;margin:4px 0 12px}
+#sum div{font-size:14px;color:var(--mute)}#sum b{display:block;font-size:22px;color:var(--ink)}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:16px;background:#fff}
+.card svg{width:100%;height:auto;display:block}
+.card .cap{font-size:14px;color:#333;margin:0 0 6px}
+#side{background:var(--panel);border-radius:10px;padding:8px;margin-bottom:16px}
+#side svg{width:100%;height:auto;max-height:320px;display:block}
+#print{display:none}
+@page{size:A4 portrait;margin:0}
+@page land{size:A4 landscape;margin:0}
+@media print{
+ body>*:not(#print){display:none!important}
+ body{background:#fff;color:#000}
+ #print{display:block}
+ .page{width:210mm;height:297mm;overflow:hidden;break-after:page;page-break-after:always;position:relative}
+ .page.L{page:land;width:297mm;height:210mm}
+ .page:last-child{break-after:auto;page-break-after:auto}
+ .page svg{display:block}
+ .info{padding:14mm 15mm;font:11pt/1.45 system-ui,Arial,sans-serif;color:#000}
+ .info h1{font-size:20pt;margin:0 0 3mm}
+ .info table{border-collapse:collapse;margin:3mm 0}
+ .info td{padding:1mm 4mm 1mm 0;border-bottom:.2mm solid #ccc}
+ .info .sv{width:180mm;height:80mm;margin:4mm 0}
+ .info ol{padding-left:6mm;margin:2mm 0}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Ohýbačka</h1>
+<p>Šablony řezů pro segmentová kolena a T-spoje. Vytiskni v měřítku 1:1, vystřihni, obtoč kolem trubky a obkresli.</p>
+</header>
+<main>
+<section id="form">
+ <div class="tabs"><button type="button" data-mode="koleno" class="on">Koleno (ohyb)</button><button type="button" data-mode="t">T-spoj</button></div>
+ <fieldset id="f-koleno">
+  <label for="k-prof">Profil</label>
+  <select id="k-prof"><option value="kruh">Kruh</option><option value="ctverec">Čtverec</option><option value="obdelnik">Obdélník</option></select>
+  <div class="row">
+   <div><label for="k-a" id="l-ka">Vnější průměr (mm)</label><input id="k-a" type="number" min="5" step="0.5" value="130"></div>
+   <div id="w-kb"><label for="k-b">Strana b – kolmo k ohybu (mm)</label><input id="k-b" type="number" min="5" step="0.5" value="60"></div>
+  </div>
+  <div class="row">
+   <div><label for="k-uhel">Úhel ohybu (°)</label><input id="k-uhel" type="number" min="1" max="180" step="0.5" value="90"></div>
+   <div><label for="k-n">Počet svarů (řezů)</label><input id="k-n" type="number" min="1" max="20" step="1" value="3"></div>
+  </div>
+  <div class="row">
+   <div><label for="k-r">Poloměr ohybu v ose (mm)</label><input id="k-r" type="number" min="0" step="1" value="130"></div>
+   <div><label for="k-t">Rovný konec (mm)</label><input id="k-t" type="number" min="0" step="1" value="40"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="k-pul"> Poloviční šablona (méně listů, obkreslit 2× s překlopením)</label>
+ </fieldset>
+ <fieldset id="f-t" hidden>
+  <h3>Hlavní (průběžná) trubka</h3>
+  <label for="t-hprof">Profil</label>
+  <select id="t-hprof"><option value="kruh">Kruh</option><option value="obdelnik">Čtverec / obdélník</option></select>
+  <div class="row">
+   <div><label for="t-ha" id="l-ha">Vnější průměr (mm)</label><input id="t-ha" type="number" min="5" step="0.5" value="130"></div>
+   <div id="w-hb"><label for="t-hb">Výška (mm)</label><input id="t-hb" type="number" min="5" step="0.5" value="100"></div>
+  </div>
+  <h3>Odbočka</h3>
+  <label for="t-oprof">Profil</label>
+  <select id="t-oprof"><option value="kruh">Kruh</option><option value="ctverec">Čtverec</option><option value="obdelnik">Obdélník</option></select>
+  <div class="row">
+   <div><label for="t-oa" id="l-oa">Vnější průměr (mm)</label><input id="t-oa" type="number" min="5" step="0.5" value="130"></div>
+   <div id="w-ob"><label for="t-ob">Rozměr napříč (mm)</label><input id="t-ob" type="number" min="5" step="0.5" value="60"></div>
+  </div>
+  <div class="row">
+   <div><label for="t-uhel">Úhel odbočky (°)</label><input id="t-uhel" type="number" min="15" max="90" step="0.5" value="90"></div>
+   <div><label for="t-l">Délka odbočky, kratší strana (mm)</label><input id="t-l" type="number" min="0" step="1" value="40"></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="t-pul"> Poloviční šablona odbočky</label>
+ </fieldset>
+ <p id="warn"></p>
+ <button type="button" id="tisk">Tisknout šablony (A4)</button>
+ <p class="note">V tiskovém dialogu nastav <b>Skutečná velikost / Měřítko 100 %</b> (ne „Přizpůsobit stránce“). Na každém listu je kontrolní úsečka 50 mm, přeměř ji pravítkem. Rozměry jsou vnější (šablona se obtáčí po povrchu), tloušťka stěny se zanedbává.</p>
+</section>
+<section id="nahled">
+ <div id="sum"></div>
+ <div id="side"></div>
+ <div id="cards"></div>
+</section>
+</main>
+<div id="print"></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const rad=Math.PI/180;
+const f1=v=>(Math.round(v*10)/10).toLocaleString('cs-CZ');
+let mode='koleno';
+
+/* ---------- profil: obvod parametrizovaný délkou s; s=0 uprostřed "vnitřní" strany (x minimum) ---------- */
+function profile(type,a,b){
+ if(type==='kruh'){
+  const r=a/2,P=Math.PI*a;
+  return{P,ex:r,ey:r,round:true,corners:[],
+   pt:s=>{const f=s/r;return[-r*Math.cos(f),r*Math.sin(f)]},
+   marks:[{s:0,k:'in'},{s:P/4,k:'side'},{s:P/2,k:'out'},{s:3*P/4,k:'side'},{s:P,k:'in'}]};
+ }
+ if(type==='ctverec')b=a;
+ const P=2*a+2*b;
+ const V=[[-a/2,0],[-a/2,b/2],[a/2,b/2],[a/2,-b/2],[-a/2,-b/2],[-a/2,0]];
+ const L=[b/2,a,b,a,b/2];
+ return{P,ex:a/2,ey:b/2,round:false,
+  corners:[b/2,b/2+a,1.5*b+a,1.5*b+2*a],
+  marks:[{s:0,k:'in'},{s:b/2+a/2,k:'side'},{s:a+b,k:'out'},{s:1.5*b+1.5*a,k:'side'},{s:P,k:'in'}],
+  pt:s=>{s=((s%P)+P)%P;let i=0;while(i<4&&s>L[i]){s-=L[i];i++}const q=Math.min(1,s/L[i]);return[V[i][0]+(V[i+1][0]-V[i][0])*q,V[i][1]+(V[i+1][1]-V[i][1])*q]}};
+}
+function samples(s0,s1,pr){
+ const S=[],n=Math.max(2,Math.ceil((s1-s0)/0.5));
+ for(let i=0;i<=n;i++)S.push(s0+(s1-s0)*i/n);
+ for(const c of pr.corners)for(const k of[0,1,2])if(c+k*pr.P>s0&&c+k*pr.P<s1)S.push(c+k*pr.P);
+ return S.sort((x,y)=>x-y);
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const txt=(x,y,s,o={})=>`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${o.fs||3.2}" font-family="Arial,sans-serif" text-anchor="${o.a||'start'}" fill="${o.c||'#000'}"${o.w?` font-weight="${o.w}"`:''}${o.rot?` transform="rotate(${o.rot} ${x.toFixed(2)} ${y.toFixed(2)})"`:''}>${esc(s)}</text>`;
+const path=pts=>'M'+pts.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L');
+
+/* ---------- šablona k obtočení kolem trubky: oblast mezi bot(s) a top(s) ---------- */
+function wrapTemplate(pr,half,bot,top,o){
+ const s1=half?pr.P/2:pr.P,tab=half?0:12;
+ const S=samples(0,s1+tab,pr),Sm=S.filter(s=>s<=s1+1e-9);
+ const zb=s=>bot(s),zt=s=>top(s);
+ let zmax=-1e9,zmin=1e9;for(const s of S){zmax=Math.max(zmax,zt(s));zmin=Math.min(zmin,zb(s))}
+ const ML=8,MR=8,MT=20,MB=16;
+ const W=ML+s1+tab+MR,H=MT+(zmax-zmin)+MB;
+ const X=s=>ML+s,Y=z=>MT+(zmax-z);
+ let g='';
+ const tp=Sm.map(s=>[X(s),Y(zt(s))]),bp=Sm.map(s=>[X(s),Y(zb(s))]);
+ g+=`<path d="${path(tp.concat(bp.slice().reverse()))}Z" fill="#e6edf5" stroke="none"/>`;
+ // přesah
+ if(tab){
+  g+=`<rect x="${X(s1)}" y="${MT-3}" width="${tab}" height="${zmax-zmin+6}" fill="#f6f6f6" stroke="#888" stroke-width=".25" stroke-dasharray="1.5 1"/>`;
+  g+=txt(X(s1)+tab/2+1.2,MT+(zmax-zmin)/2,'přesah – podlepit',{fs:2.8,a:'middle',rot:90,c:'#555'});
+  const St=S.filter(s=>s>=s1-1e-9);
+  g+=`<path d="${path(St.map(s=>[X(s),Y(zt(s))]))}" fill="none" stroke="#000" stroke-width=".3" stroke-dasharray="1.2 .8"/>`;
+  g+=`<path d="${path(St.map(s=>[X(s),Y(zb(s))]))}" fill="none" stroke="#000" stroke-width=".3" stroke-dasharray="1.2 .8"/>`;
+ }
+ // hrany profilu
+ for(const c of pr.corners)if(c<s1)g+=`<line x1="${X(c)}" x2="${X(c)}" y1="${Y(zt(c))}" y2="${Y(zb(c))}" stroke="#777" stroke-width=".25" stroke-dasharray="3 1.5"/>`;
+ // orientační čáry
+ const names=o.names||{in:'VNITŘNÍ STRANA',out:'VNĚJŠÍ STRANA',side:'BOK'};
+ for(const m of pr.marks){
+  if(m.s>s1+1e-9)continue;
+  const col=m.k==='side'?'#0b4f8a':'#c1121f';
+  g+=`<line x1="${X(m.s)}" x2="${X(m.s)}" y1="${MT-4}" y2="${H-MB+4}" stroke="${col}" stroke-width=".3" stroke-dasharray="5 1.2 1 1.2"/>`;
+  const a=m.s<1e-6?'start':(Math.abs(m.s-s1)<1e-6&&!tab?'end':'middle');
+  const lx=X(m.s)+(a==='start'?0.8:a==='end'?-0.8:0);
+  g+=txt(lx,MT-5.5,names[m.k],{fs:3,a,c:col,w:700});
+  g+=txt(lx,H-MB+8,names[m.k],{fs:2.6,a,c:col});
+ }
+ if(o.midZ!=null)g+=`<line x1="${X(0)}" x2="${X(s1)}" y1="${Y(o.midZ)}" y2="${Y(o.midZ)}" stroke="#666" stroke-width=".2" stroke-dasharray="4 2"/>`;
+ // řezné čáry
+ g+=`<path d="${path(tp)}" fill="none" stroke="#000" stroke-width=".5"/>`;
+ g+=`<path d="${path(bp)}" fill="none" stroke="#000" stroke-width=".5"/>`;
+ g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${Y(zt(0))}" y2="${Y(zb(0))}" stroke="#000" stroke-width=".35"/>`;
+ g+=`<line x1="${X(s1)}" x2="${X(s1)}" y1="${Y(zt(s1))}" y2="${Y(zb(s1))}" stroke="#000" stroke-width=".35"/>`;
+ g+=txt(ML,6,o.title,{fs:4,w:700});
+ if(o.sub)g+=txt(ML,11,o.sub,{fs:3,c:'#333'});
+ if(o.topLabel)g+=txt(X(s1*0.125),Y(zt(s1*0.125))+5,o.topLabel,{fs:2.8,a:'middle',c:'#333'});
+ if(o.botLabel)g+=txt(X(s1*0.125),Y(zb(s1*0.125))-2,o.botLabel,{fs:2.8,a:'middle',c:'#333'});
+ return{w:W,h:H,svg:g,title:o.title};
+}
+
+/* ---------- koleno ---------- */
+function elbow(){
+ const prof=$('k-prof').value,a=+$('k-a').value,b=+$('k-b').value,uhel=+$('k-uhel').value,n=Math.max(1,Math.round(+$('k-n').value)),R=+$('k-r').value,T=+$('k-t').value,half=$('k-pul').checked;
+ const pr=profile(prof,a,b);
+ const beta=uhel/(2*n)*rad,t=Math.tan(beta),hw=pr.ex;
+ const x=s=>pr.pt(s)[0];
+ const warn=[];
+ if(!(a>0)||!(uhel>0)||uhel>=180)warn.push('Zkontroluj zadané hodnoty.');
+ if(R<hw&&n>1)warn.push(`Poloměr ohybu je menší než polovina profilu (${f1(hw)} mm): střední segmenty by na vnitřní straně zanikly. Zvyš poloměr nebo sniž počet svarů.`);
+ if(T+(R-hw)*t<0)warn.push('Rovný konec je příliš krátký, na vnitřní straně by zanikl.');
+ const sub=`${prof==='kruh'?'Ø '+f1(a):f1(a)+' × '+f1(prof==='obdelnik'?b:a)} mm · ohyb ${f1(uhel)}° · ${n} ${n===1?'svar':n<5?'svary':'svarů'} · řez pod ${f1(uhel/(2*n))}°`;
+ const draws=[];
+ const midInner=2*(R-hw)*t,midOuter=2*(R+hw)*t,endInner=T+(R-hw)*t,endOuter=T+(R+hw)*t;
+ draws.push(Object.assign(wrapTemplate(pr,half,s=>-T,s=>R*t+x(s)*t,{title:`Koncový segment – vyrobit 2×`,sub:sub+` · délka vnitřní ${f1(endInner)} / vnější ${f1(endOuter)} mm`,botLabel:'rovný konec trubky',topLabel:'řez – svar'}),{count:2}));
+ if(n>1)draws.push(Object.assign(wrapTemplate(pr,half,s=>-(R*t+x(s)*t),s=>R*t+x(s)*t,{title:`Střední segment – vyrobit ${n-1}×`,sub:sub+` · délka vnitřní ${f1(midInner)} / vnější ${f1(midOuter)} mm`,midZ:0,topLabel:'řez – svar',botLabel:'řez – svar'}),{count:n-1}));
+ // boční pohled
+ const D=uhel*rad/n,polys=[];let c=[0,0];
+ for(let j=0;j<=n;j++){
+  const ph=j*D,d=[Math.cos(ph),Math.sin(ph)],no=[Math.sin(ph),-Math.cos(ph)];
+  const L=(j===0||j===n)?T+R*t:2*R*t,tS=j===0?0:t,tE=j===n?0:t;
+  const ce=[c[0]+L*d[0],c[1]+L*d[1]];
+  const P=(p,k,m)=>[p[0]+k*hw*no[0]+m*hw*d[0],p[1]+k*hw*no[1]+m*hw*d[1]];
+  polys.push([P(c,1,-tS),P(ce,1,tE),P(ce,-1,-tE),P(c,-1,tS)]);c=ce;
+ }
+ const cl=[];
+ const tot=2*T+2*n*R*t;
+ const stats=[[f1(uhel/(2*n))+'°','úhel řezu'],[(n+1)+' ks','segmentů'],[f1(tot)+' mm','délka trubky (v ose)'],[f1(2*endOuter+(n-1)*midOuter)+' mm','délka trubky (bez spojování řezů, na vnější straně)'],[f1(pr.P)+' mm','obvod profilu']];
+ const steps=[
+  `Vytiskni listy ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
+  `Slep listy jedné šablony podle křížků (u každého navazujícího listu ustřihni okraj po čáře se symbolem ✂ a přilož na předchozí list).`,
+  `Vystřihni šablonu po vnějším obrysu (silné čáry jsou čáry řezu, modrošedá plocha je díl, který zůstává).`,
+  half?`Šablona je poloviční: obtoč ji kolem poloviny trubky od VNITŘNÍ k VNĚJŠÍ straně, obkresli, pak ji překlop podél čar VNITŘNÍ/VNĚJŠÍ strany na druhou polovinu a obkresli znovu.`:`Obtoč šablonu kolem trubky, přelož přes podlepovací přesah tak, aby čáry navazovaly, a přilep páskou. U hranatých profilů srovnej čárkované čáry s hranami.`,
+  `Na všech segmentech si fixou vyznač VNITŘNÍ a VNĚJŠÍ stranu, obkresli řezné čáry a ořízni bruskou.`,
+  `Segmenty lze řezat za sebou z jedné trubky: každý další segment se při skládání otočí o 180° kolem své osy (vnitřní strana na vnitřní).`,
+  `Slícuj segmenty vnitřní stranou k sobě, nastehuj, zkontroluj úhel ${f1(uhel)}° a svař.`];
+ return{draws,warn,stats,polys,steps,title:'Segmentové koleno',params:[['Profil',sub.split(' · ')[0]],['Úhel ohybu',f1(uhel)+'°'],['Počet svarů / segmentů',n+' / '+(n+1)],['Poloměr ohybu (osa)',f1(R)+' mm'],['Rovný konec',f1(T)+' mm'],['Úhel řezu (od kolmice)',f1(uhel/(2*n))+'°'],['Délka středního segmentu vnitřní / vnější',n>1?f1(midInner)+' / '+f1(midOuter)+' mm':'–'],['Délka koncového segmentu vnitřní / vnější',f1(endInner)+' / '+f1(endOuter)+' mm'],['Délka trubky v ose (řezy za sebou)',f1(tot)+' mm']]};
+}
+
+/* ---------- T-spoj ---------- */
+function tee(){
+ const hp=$('t-hprof').value,ha=+$('t-ha').value,hb=+$('t-hb').value,op=$('t-oprof').value,oa=+$('t-oa').value,ob=+$('t-ob').value,g=+$('t-uhel').value*rad,L=+$('t-l').value,half=$('t-pul').checked;
+ const pr=profile(op,oa,ob),warn=[];
+ const r1=ha/2,W1=ha,H1=hp==='kruh'?ha:hb;
+ const ok=hp==='kruh'?pr.ey<=r1+1e-9:pr.ey<=W1/2+1e-9;
+ if(!ok)warn.push('Odbočka je širší než hlavní trubka, zmenši rozměr odbočky napříč.');
+ const sg=Math.sin(g),cg=Math.cos(g);
+ const zs=v=>hp==='kruh'?Math.sqrt(Math.max(0,r1*r1-v*v)):H1/2;
+ const tt=s=>{const[u,v]=pr.pt(s);return(zs(v)-u*cg)/sg};
+ let tmin=1e9,tmax=-1e9;for(const s of samples(0,pr.P,pr)){const q=tt(s);tmin=Math.min(tmin,q);tmax=Math.max(tmax,q)}
+ const deg=+$('t-uhel').value;
+ const names=deg>=89.99?{in:'PODÉL OSY HL. TRUBKY',out:'PODÉL OSY HL. TRUBKY',side:'BOK (sedlo)'}:{in:'OSTRÝ ÚHEL',out:'TUPÝ ÚHEL',side:'BOK (sedlo)'};
+ const sub=`odbočka ${op==='kruh'?'Ø '+f1(oa):f1(oa)+' × '+f1(op==='obdelnik'?ob:oa)} mm na ${hp==='kruh'?'Ø '+f1(ha):f1(ha)+' × '+f1(hb)} mm · úhel ${f1(deg)}°`;
+ const draws=[];
+ draws.push(Object.assign(wrapTemplate(pr,half,s=>0,s=>tt(s)-tmin+L,{title:'Odbočka – konec trubky (sedlo)',sub,names,botLabel:'rovná referenční čára',topLabel:'řez – svar na hlavní trubku'}),{count:1}));
+ // otvor v hlavní trubce
+ const S=samples(0,pr.P,pr);
+ const pts=S.map(s=>{const[u,v]=pr.pt(s);const t=tt(s);const X=t*cg-u*sg;const A=hp==='kruh'?r1*Math.asin(Math.max(-1,Math.min(1,v/r1))):v;return[X,A]});
+ let x0=1e9,x1=-1e9,a0=1e9,a1=-1e9;for(const[X,A]of pts){x0=Math.min(x0,X);x1=Math.max(x1,X);a0=Math.min(a0,A);a1=Math.max(a1,A)}
+ const M=25,Wd=x1-x0+2*M,Hd=a1-a0+2*M+10;
+ const PX=X=>M+X-x0,PY=A=>M+10+(a1-A);
+ let h=`<defs><pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3" stroke="#c1121f" stroke-width=".25"/></pattern></defs>`;
+ h+=`<rect x="1" y="1" width="${Wd-2}" height="${Hd-2}" fill="none" stroke="#999" stroke-width=".25" stroke-dasharray="2 1"/>`;
+ h+=`<line x1="2" x2="${Wd-2}" y1="${PY(0)}" y2="${PY(0)}" stroke="#0b4f8a" stroke-width=".3" stroke-dasharray="5 1.2 1 1.2"/>`;
+ const xa=hp==='kruh'?r1*cg/sg:(H1/2)*cg/sg;
+ h+=`<line x1="${PX(xa)}" x2="${PX(xa)}" y1="2" y2="${Hd-2}" stroke="#0b4f8a" stroke-width=".3" stroke-dasharray="5 1.2 1 1.2"/>`;
+ h+=`<path d="${path(pts.map(p=>[PX(p[0]),PY(p[1])]))}Z" fill="#f6d5d8" stroke="#000" stroke-width=".5"/>`;
+ h+=txt(3,6,'Otvor v hlavní trubce',{fs:4,w:700});
+ h+=txt(3,11,sub,{fs:3,c:'#333'});
+ h+=txt(Wd-3,PY(0)-1.2,'horní přímka hlavní trubky (rovnoběžně s osou)',{fs:2.6,a:'end',c:'#0b4f8a'});
+ h+=txt(PX(xa)+1.2,Hd-4,'osa odbočky',{fs:2.6,c:'#0b4f8a'});
+ h+=txt(PX((x0+x1)/2),PY(a1)-2,'vyříznout',{fs:3,a:'middle',c:'#c1121f',w:700});
+ h+=txt(3,Hd-4,`otvor ${f1(x1-x0)} × ${f1(a1-a0)} mm (po obvodu)`,{fs:2.6,c:'#333'});
+ if(hp!=='kruh')for(const A of[W1/2,-W1/2])if(PY(A)>2&&PY(A)<Hd-2)h+=`<line x1="2" x2="${Wd-2}" y1="${PY(A)}" y2="${PY(A)}" stroke="#777" stroke-width=".25" stroke-dasharray="3 1.5"/>`;
+ draws.push({w:Wd,h:Hd,svg:h,title:'Otvor v hlavní trubce',count:1});
+ // boční pohled
+ const ex=pr.ex,cut=[];
+ const P2=(t,u)=>[t*cg-u*sg,t*sg+u*cg];
+ const tA=(zs(0)-ex*cg)/sg,tB=(zs(0)+ex*cg)/sg,tTop=tmax+L*1+20;
+ const halfLen=Math.max(ha,oa)*1.2+Math.abs(tTop*cg);
+ const polys=[[[-halfLen,-H1/2],[halfLen,-H1/2],[halfLen,H1/2],[-halfLen,H1/2]],[P2(tB,-ex),P2(tTop,-ex),P2(tTop,ex),P2(tA,ex)]];
+ const steps=[
+  `Vytiskni listy ve skutečné velikosti (100 %) a přeměř kontrolní úsečku 50 mm.`,
+  `Slep listy jedné šablony podle křížků (navazující list ustřihni po čáře ✂ a přilož).`,
+  half?`Šablona odbočky je poloviční: obtoč ji kolem poloviny odbočky, obkresli, překlop podél krajních čar a obkresli druhou polovinu.`:`Šablonu odbočky obtoč kolem trubky odbočky, rovná referenční čára musí ležet v kolmé rovině, slep přes přesah.`,
+  `Čáry PODÉL OSY (červené) natoč tak, aby ležely v rovině obou os; modré čáry BOK leží na boku hlavní trubky (nejhlubší místo sedla).`,
+  `Šablonu otvoru přilož na hlavní trubku: modrou vodorovnou čáru na horní přímku trubky, svislou na místo osy odbočky. Papír se ohýbá po obvodu.`,
+  `Obkresli, ořízni bruskou, slícuj, nastehuj a svař.`];
+ const stats=[[f1(tmax-tmin)+' mm','hloubka sedla'],[f1(x1-x0)+' mm','délka otvoru'],[f1(a1-a0)+' mm','šířka otvoru po obvodu'],[f1(pr.P)+' mm','obvod odbočky']];
+ return{draws,warn,stats,polys,steps,title:'T-spoj (odbočka)',params:[['Hlavní trubka',hp==='kruh'?'Ø '+f1(ha)+' mm':f1(ha)+' × '+f1(hb)+' mm'],['Odbočka',sub.split(' na ')[0].replace('odbočka ','')],['Úhel odbočky',f1(deg)+'°'],['Hloubka sedla',f1(tmax-tmin)+' mm'],['Otvor v hlavní trubce',f1(x1-x0)+' × '+f1(a1-a0)+' mm']]};
+}
+
+/* ---------- boční pohled ---------- */
+function sideSvg(polys,w,h){
+ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of polys)for(const[x,y]of p){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const pad=0.06*Math.max(x1-x0,y1-y0);x0-=pad;x1+=pad;y0-=pad;y1+=pad;
+ return`<svg viewBox="${x0} ${-y1} ${x1-x0} ${y1-y0}" ${w?`width="${w}" height="${h}"`:''} preserveAspectRatio="xMidYMid meet">${polys.map((p,i)=>`<path d="${path(p.map(([x,y])=>[x,-y]))}Z" fill="${i%2?'#c9d6e6':'#e6edf5'}" stroke="#10131a" stroke-width="${(x1-x0)/300}"/>`).join('')}</svg>`;
+}
+
+/* ---------- rozdělení na listy A4 ---------- */
+const OV=12;
+function layout(d){
+ const opts=[{L:false,pw:210,ph:297},{L:true,pw:297,ph:210}].map(o=>{
+  const cw=o.pw-20,ch=o.ph-20-14;
+  const nx=d.w<=cw?1:Math.ceil((d.w-OV)/(cw-OV)),ny=d.h<=ch?1:Math.ceil((d.h-OV)/(ch-OV));
+  return Object.assign(o,{cw,ch,nx,ny,n:nx*ny});
+ });
+ return opts[1].n<opts[0].n?opts[1]:opts[0];
+}
+function regMarks(d,o){
+ let g='';const cr=(x,y)=>`<g stroke="#000" stroke-width=".2" fill="none"><circle cx="${x}" cy="${y}" r="2.2"/><line x1="${x-4}" x2="${x+4}" y1="${y}" y2="${y}"/><line x1="${x}" x2="${x}" y1="${y-4}" y2="${y+4}"/></g>`;
+ for(let c=1;c<o.nx;c++){const xm=c*(o.cw-OV)+OV/2;for(let y=15;y<d.h-5;y+=45)g+=cr(xm,y)}
+ for(let r=1;r<o.ny;r++){const ym=r*(o.ch-OV)+OV/2;for(let x=15;x<d.w-5;x+=45)g+=cr(x,ym)}
+ return g;
+}
+function pages(d,idx){
+ const o=layout(d),out=[];const reg=regMarks(d,o);let k=0;
+ for(let r=0;r<o.ny;r++)for(let c=0;c<o.nx;c++){
+  k++;const x0=c*(o.cw-OV),y0=r*(o.ch-OV),id=`cp${idx}_${k}`;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${o.pw}mm" height="${o.ph}mm" viewBox="0 0 ${o.pw} ${o.ph}">`;
+  s+=`<defs><clipPath id="${id}"><rect x="10" y="10" width="${o.cw}" height="${o.ch}"/></clipPath></defs>`;
+  s+=`<g clip-path="url(#${id})"><g transform="translate(${10-x0} ${10-y0})">${d.svg}${reg}</g></g>`;
+  if(c>0){s+=`<line x1="${10+OV/2}" x2="${10+OV/2}" y1="10" y2="${10+o.ch}" stroke="#000" stroke-width=".2" stroke-dasharray="3 2"/>`+txt(7.5,10+o.ch/2,'✂ ustřihnout a přiložit na list vlevo (křížky na sebe)',{fs:2.6,a:'middle',rot:-90,c:'#444'})}
+  if(r>0){s+=`<line y1="${10+OV/2}" y2="${10+OV/2}" x1="10" x2="${10+o.cw}" stroke="#000" stroke-width=".2" stroke-dasharray="3 2"/>`+txt(10+o.cw/2,8.5,'✂ ustřihnout a přiložit na list nad ním (křížky na sebe)',{fs:2.6,a:'middle',c:'#444'})}
+  const fy=o.ph-10-4;
+  s+=txt(10,fy,`Ohýbačka · ${d.title} · list ${k}/${o.n}${o.n>1?` (řada ${r+1}, sloupec ${c+1})`:''}`,{fs:3});
+  s+=txt(10,fy+4.5,'Tisknout ve skutečné velikosti 100 %',{fs:2.6,c:'#555'});
+  const rx=o.pw-10-50;
+  s+=`<g stroke="#000" stroke-width=".3"><line x1="${rx}" x2="${rx+50}" y1="${fy}" y2="${fy}"/>${[0,10,20,30,40,50].map(t=>`<line x1="${rx+t}" x2="${rx+t}" y1="${fy-(t%50?1.5:3)}" y2="${fy}"/>`).join('')}</g>`;
+  s+=txt(rx+25,fy+4.5,'kontrola měřítka: přesně 50 mm',{fs:2.6,a:'middle'});
+  s+='</svg>';
+  out.push(`<div class="page${o.L?' L':''}">${s}</div>`);
+ }
+ return{html:out,o};
+}
+
+/* ---------- vykreslení ---------- */
+let current=null;
+function render(){
+ const kprof=$('k-prof').value;
+ $('w-kb').hidden=kprof!=='obdelnik';$('l-ka').textContent=kprof==='kruh'?'Vnější průměr (mm)':kprof==='ctverec'?'Strana (mm)':'Strana a – v rovině ohybu (mm)';
+ $('w-hb').hidden=$('t-hprof').value==='kruh';$('l-ha').textContent=$('t-hprof').value==='kruh'?'Vnější průměr (mm)':'Šířka (mm)';
+ const op=$('t-oprof').value;$('w-ob').hidden=op!=='obdelnik';$('l-oa').textContent=op==='kruh'?'Vnější průměr (mm)':op==='ctverec'?'Strana (mm)':'Rozměr podél hl. trubky (mm)';
+ $('f-koleno').hidden=mode!=='koleno';$('f-t').hidden=mode!=='t';
+ let res;try{res=mode==='koleno'?elbow():tee()}catch(e){$('warn').textContent='Chyba výpočtu: '+e.message;return}
+ current=res;
+ $('warn').textContent=res.warn.join(' ');
+ let total=0;const pg=res.draws.map((d,i)=>{const p=pages(d,i);total+=p.o.n;return p});
+ $('sum').innerHTML=res.stats.map(([v,l])=>`<div><b>${esc(v)}</b>${esc(l)}</div>`).join('')+`<div><b>${total+1}</b>listů A4 k tisku</div>`;
+ $('side').innerHTML=sideSvg(res.polys);
+ $('cards').innerHTML=res.draws.map((d,i)=>{
+  const o=pg[i].o;let grid='';
+  for(let r=0;r<o.ny;r++)for(let c=0;c<o.nx;c++)grid+=`<rect x="${c*(o.cw-OV)}" y="${r*(o.ch-OV)}" width="${o.cw}" height="${o.ch}" fill="none" stroke="#c1121f" stroke-width=".4" stroke-dasharray="4 3" opacity=".6"/>`;
+  return`<div class="card"><p class="cap"><b>${esc(d.title)}</b> · ${f1(d.w)} × ${f1(d.h)} mm · ${o.n} ${o.n===1?'list':o.n<5?'listy':'listů'} A4 ${o.L?'na šířku':'na výšku'} (červeně hranice listů)</p><svg viewBox="-2 -2 ${d.w+4} ${d.h+4}">${d.svg}${grid}</svg></div>`;
+ }).join('');
+ const info=`<div class="page"><div class="info"><h1>Ohýbačka – ${esc(res.title)}</h1><table>${res.params.map(([k,v])=>`<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table><div class="sv">${sideSvg(res.polys,'180mm','80mm')}</div><b>Postup</b><ol>${res.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p>Šablony: ${res.draws.map((d,i)=>esc(d.title)+' – '+pg[i].o.n+' '+(pg[i].o.n===1?'list':'listy')).join(', ')}.</p><svg width="70mm" height="12mm" viewBox="0 0 70 12"><g stroke="#000" stroke-width=".3"><line x1="0" x2="50" y1="4" y2="4"/>${[0,10,20,30,40,50].map(t=>`<line x1="${t}" x2="${t}" y1="${t%50?2.5:1}" y2="4"/>`).join('')}</g>${txt(0,9,'kontrola měřítka: přesně 50 mm',{fs:3})}</svg></div></div>`;
+ $('print').innerHTML=info+pg.map(p=>p.html.join('')).join('');
+ try{const st={mode};document.querySelectorAll('#form input,#form select').forEach(e=>st[e.id]=e.type==='checkbox'?e.checked:e.value);localStorage.setItem('ohybacka',JSON.stringify(st))}catch(e){}
+}
+function load(){
+ let st={};try{st=JSON.parse(localStorage.getItem('ohybacka')||'{}')}catch(e){}
+ for(const[k,v]of new URLSearchParams(location.search))st[k]=v;
+ for(const k in st){const e=$(k);if(!e)continue;if(e.type==='checkbox')e.checked=st[k]===true||st[k]==='1'||st[k]==='true';else e.value=st[k]}
+ if(st.mode)setMode(st.mode,false);
+}
+function setMode(m,r=true){mode=m==='t'?'t':'koleno';document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));if(r)render()}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+document.querySelectorAll('#form input,#form select').forEach(e=>e.addEventListener('input',render));
+$('tisk').addEventListener('click',()=>{render();try{window.print()}catch(e){$('warn').textContent='Tisk se nepodařilo spustit, použij Ctrl+P.'}});
+load();render();
+}
+</script>
+</body>
+</html>
