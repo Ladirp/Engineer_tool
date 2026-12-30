@@ -94,36 +94,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         File(dir, name).also { PdfExport.write(res, it) }
     }
 
-    fun print(ctx: Context, res: CalcResult) {
+    /** Vytvoří PDF a předá ho dál; během práce blokuje tlačítka, chybu ukáže uživateli. */
+    private fun withPdf(res: CalcResult, errorText: String, use: (File) -> Unit) {
         if (busy) return
         busy = true
         viewModelScope.launch {
             try {
-                val f = makePdf(res)
-                val pm = ctx.getSystemService(Context.PRINT_SERVICE) as PrintManager
-                pm.print("Ohýbačka – ${res.title}", PdfFileAdapter(f, f.name),
-                    PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+                use(makePdf(res))
             } catch (e: Exception) {
-                message = "Tisk se nepodařil: ${e.message}"
+                message = "$errorText: ${e.message}"
             } finally { busy = false }
         }
     }
 
-    fun sharePdf(ctx: Context, res: CalcResult) {
-        if (busy) return
-        busy = true
-        viewModelScope.launch {
-            try {
-                val f = makePdf(res)
-                val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                ctx.startActivity(Intent.createChooser(send, "Uložit nebo poslat PDF"))
-            } catch (e: Exception) {
-                message = "PDF se nepodařilo vytvořit: ${e.message}"
-            } finally { busy = false }
+    fun print(ctx: Context, res: CalcResult) = withPdf(res, "Tisk se nepodařil") { f ->
+        val pm = ctx.getSystemService(Context.PRINT_SERVICE) as PrintManager
+        pm.print("Ohýbačka – ${res.title}", PdfFileAdapter(f, f.name),
+            PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+    }
+
+    fun sharePdf(ctx: Context, res: CalcResult) = withPdf(res, "PDF se nepodařilo vytvořit") { f ->
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        ctx.startActivity(Intent.createChooser(send, "Uložit nebo poslat PDF"))
     }
 
     fun checkUpdate(silent: Boolean) {

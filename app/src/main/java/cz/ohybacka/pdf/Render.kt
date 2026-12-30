@@ -6,7 +6,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import cz.ohybacka.geo.Anchor
+import cz.ohybacka.geo.Bounds
 import cz.ohybacka.geo.Circle
+import cz.ohybacka.geo.Col
 import cz.ohybacka.geo.Drawing
 import cz.ohybacka.geo.Label
 import cz.ohybacka.geo.Poly
@@ -26,7 +28,7 @@ object Render {
             is Poly -> poly(c, p)
             is Label -> label(c, p)
             is Circle -> {
-                stroke.color = 0xFF000000.toInt(); stroke.strokeWidth = p.width.toFloat(); stroke.pathEffect = null
+                stroke.color = Col.BLACK; stroke.strokeWidth = p.width.toFloat(); stroke.pathEffect = null
                 c.drawCircle(p.cx.toFloat(), p.cy.toFloat(), p.r.toFloat(), stroke)
             }
         }
@@ -64,15 +66,14 @@ object Render {
     }
 
     /** Boční pohled: polygony v libovolných jednotkách (y nahoru) vepsané do obdélníku. */
-    @Synchronized fun side(c: Canvas, polys: List<List<Pt>>, left: Float, top: Float, w: Float, h: Float, lineW: Float, fillA: Int, fillB: Int, line: Int) {
+    @Synchronized fun side(c: Canvas, polys: List<List<Pt>>, w: Float, h: Float, lineW: Float, fillA: Int, fillB: Int, line: Int) {
         if (polys.isEmpty()) return
-        var x0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
-        for (p in polys) for (q in p) { x0 = minOf(x0, q.x); x1 = maxOf(x1, q.x); y0 = minOf(y0, q.y); y1 = maxOf(y1, q.y) }
-        val pad = 0.06 * maxOf(x1 - x0, y1 - y0)
-        x0 -= pad; x1 += pad; y0 -= pad; y1 += pad
+        val b = Bounds(polys)
+        val pad = 0.06 * maxOf(b.x1 - b.x0, b.y1 - b.y0)
+        val x0 = b.x0 - pad; val x1 = b.x1 + pad; val y0 = b.y0 - pad; val y1 = b.y1 + pad
         val s = minOf(w / (x1 - x0), h / (y1 - y0))
-        val ox = left + (w - (x1 - x0) * s) / 2
-        val oy = top + (h - (y1 - y0) * s) / 2
+        val ox = (w - (x1 - x0) * s) / 2
+        val oy = (h - (y1 - y0) * s) / 2
         polys.forEachIndexed { i, poly ->
             val pts = poly.map { Pt(ox + (it.x - x0) * s, oy + (y1 - it.y) * s) }
             val path = path(pts, true)

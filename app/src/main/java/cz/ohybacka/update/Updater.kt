@@ -11,11 +11,9 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class UpdateInfo(val versionCode: Int, val versionName: String, val apkUrl: String, val notes: String, val changes: String? = null)
+data class UpdateInfo(val versionCode: Int, val versionName: String, val apkUrl: String, val changes: String?)
 
 object Updater {
-    const val TAG = "Latest&Greatest"
-    val releasePage = "https://github.com/${BuildConfig.GH_REPO}/releases/tag/Latest%26Greatest"
     val apkDirect = "https://github.com/${BuildConfig.GH_REPO}/releases/download/Latest%26Greatest/engineer-tool.apk"
 
     /** Zjistí poslední vydání na GitHubu; vrací null, pokud není novější verze. */
@@ -40,7 +38,7 @@ object Updater {
             }
             if (apk == null || code <= BuildConfig.VERSION_CODE) return null
             val changes = body.substringAfter("Změny:", "").substringBefore("\n\n").trim().ifBlank { null }
-            return UpdateInfo(code, name, apk, body, changes)
+            return UpdateInfo(code, name, apk, changes)
         } finally {
             con.disconnect()
         }
