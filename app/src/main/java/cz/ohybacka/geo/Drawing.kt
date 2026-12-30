@@ -31,7 +31,15 @@ data class Label(
 data class Circle(val cx: Double, val cy: Double, val r: Double, val width: Double = 0.2) : Prim()
 
 /** Jedna šablona k tisku (rozměry v mm). */
-data class Drawing(val w: Double, val h: Double, val prims: List<Prim>, val title: String, val count: Int)
+data class Drawing(val w: Double, val h: Double, val prims: List<Prim>, val title: String)
+
+/** Obdélník opsaný množině mnohoúhelníků. */
+class Bounds(polys: List<List<Pt>>) {
+    val x0 = polys.minOf { p -> p.minOf { it.x } }
+    val x1 = polys.maxOf { p -> p.maxOf { it.x } }
+    val y0 = polys.minOf { p -> p.minOf { it.y } }
+    val y1 = polys.maxOf { p -> p.maxOf { it.y } }
+}
 
 /** Výsledek výpočtu (koleno nebo T-spoj). */
 data class CalcResult(
@@ -41,13 +49,14 @@ data class CalcResult(
     val stats: List<Pair<String, String>>,
     val polys: List<List<Pt>>,
     val steps: List<String>,
-    val params: List<Pair<String, String>>,
 )
 
 object Col {
     const val BLACK = 0xFF000000.toInt()
     const val RED = 0xFFC1121F.toInt()
     const val BLUE = 0xFF0B4F8A.toInt()
+    const val NOTE = 0xFF555555.toInt()
+    const val EDGE = 0xFF888888.toInt()
     const val GREY = 0xFF777777.toInt()
     const val DARK = 0xFF333333.toInt()
     const val FILL = 0xFFE6EDF5.toInt()

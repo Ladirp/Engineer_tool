@@ -12,6 +12,7 @@ import cz.ohybacka.geo.CalcResult
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import kotlin.math.roundToInt
 
 /** Vytvoří PDF se šablonami v měřítku 1:1 na listech A4. */
 object PdfExport {
@@ -21,9 +22,9 @@ object PdfExport {
         val pl = plan(res.draws) ?: throw IllegalStateException("Šablonu nelze rozložit na A4.")
         val regs = res.draws.mapIndexed { i, d -> regMarks(d, pl.splits[i]) }
         val doc = PdfDocument()
+        val wpt = (pl.pw * PT).roundToInt()
+        val hpt = (pl.ph * PT).roundToInt()
         pl.pages.forEachIndexed { pi, items ->
-            val wpt = Math.round(pl.pw * PT).toInt()
-            val hpt = Math.round(pl.ph * PT).toInt()
             val page = doc.startPage(PdfDocument.PageInfo.Builder(wpt, hpt, pi + 1).create())
             val cv = page.canvas
             cv.save()

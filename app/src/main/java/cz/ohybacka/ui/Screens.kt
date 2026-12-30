@@ -1,6 +1,8 @@
 package cz.ohybacka.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,23 +17,25 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
@@ -49,6 +53,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -56,7 +61,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -75,41 +79,44 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import cz.ohybacka.BuildConfig
 import cz.ohybacka.geo.CalcResult
 import cz.ohybacka.geo.Drawing
 import cz.ohybacka.geo.PrintMode
 import cz.ohybacka.geo.ProfType
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.RadioButton
-import androidx.compose.ui.semantics.Role
 import cz.ohybacka.geo.elbow
+import cz.ohybacka.geo.f1
 import cz.ohybacka.geo.tee
-import cz.ohybacka.pdf.OVERLAP
 import cz.ohybacka.pdf.LETTERS
+import cz.ohybacka.pdf.Render
 import cz.ohybacka.pdf.Split
 import cz.ohybacka.pdf.plan
-import cz.ohybacka.pdf.Render
 import cz.ohybacka.update.Updater
 
-private fun strokeIcon(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) =
+private fun strokeIcon(name: String, block: PathBuilder.() -> Unit) =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
         path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
     }.build()
@@ -247,14 +254,6 @@ private fun ProfilePicker(options: List<ProfType>, selected: ProfType, onPick: (
 }
 
 @Composable
-private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Switch(checked, onChange)
-    }
-}
-
-@Composable
 private fun ModePicker(selected: PrintMode, onPick: (PrintMode) -> Unit) {
     Text("Způsob tisku šablony", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Column(Modifier.selectableGroup()) {
@@ -299,7 +298,7 @@ private fun Results(vm: MainViewModel, res: CalcResult) {
         val b = MaterialTheme.colorScheme.secondaryContainer.toArgb()
         val line = MaterialTheme.colorScheme.onSurface.toArgb()
         Canvas(Modifier.fillMaxWidth().height(220.dp)) {
-            drawIntoCanvas { Render.side(it.nativeCanvas, res.polys, 0f, 0f, size.width, size.height, 2.5f, a, b, line) }
+            drawIntoCanvas { Render.side(it.nativeCanvas, res.polys, size.width, size.height, 2.5f, a, b, line) }
         }
     }
     res.draws.forEachIndexed { i, d -> pl?.splits?.getOrNull(i)?.let { TemplateCard(d, i, it) } }
@@ -318,7 +317,7 @@ private fun TemplateCard(d: Drawing, di: Int, sp: Split) {
     val n = sp.count
     Section(d.title) {
         Text(
-            "Rozměr ${cz.ohybacka.geo.f1(d.w)} × ${cz.ohybacka.geo.f1(d.h)} mm · " +
+            "Rozměr ${f1(d.w)} × ${f1(d.h)} mm · " +
                 if (n == 1) "vejde se vcelku na list A4" else "$n ${if (n < 5) "díly" else "dílů"} ke slepení (čárkovaně)",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -327,14 +326,13 @@ private fun TemplateCard(d: Drawing, di: Int, sp: Split) {
         ) {
             val s = minOf(size.width / d.w.toFloat(), size.height / d.h.toFloat())
             drawIntoCanvas { c -> val nc = c.nativeCanvas; nc.save(); nc.scale(s, s); Render.drawing(nc, d); nc.restore() }
-            var k = 0
-            for (r in 0 until sp.m) for (c in 0 until sp.k) {
-                k++
-                if (n > 1) drawRect(
+            if (n > 1) {
+                val outline = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))
+                for (r in 0 until sp.m) for (c in 0 until sp.k) drawRect(
                     Color(0xFFC1121F).copy(alpha = .6f),
                     topLeft = Offset(sp.x0(c).toFloat() * s, sp.y0(r).toFloat() * s),
                     size = Size(sp.w.toFloat() * s, sp.h.toFloat() * s),
-                    style = Stroke(width = 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
+                    style = outline,
                 )
             }
         }
@@ -442,15 +440,12 @@ fun TeeScreen(vm: MainViewModel) {
 
 @Composable
 fun InfoScreen(vm: MainViewModel) {
-    val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Section("Engineer Tool · Ohýbačka") {
             Text("Šablony řezů pro segmentová kolena a T-spoje z kruhových, čtvercových i obdélníkových profilů. Šablonu vytiskneš v měřítku 1:1 na A4, vystřihneš, obtočíš kolem trubky, obkreslíš a ořízneš bruskou.")
             Text("ver.${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { vm.checkUpdate(silent = false) }, enabled = !vm.checking) {
-                    Icon(Icons.Outlined.SystemUpdate, null); Spacer(Modifier.width(8.dp)); Text("Zkontrolovat aktualizace")
-                }
+            Button(onClick = { vm.checkUpdate(silent = false) }, enabled = !vm.checking) {
+                Icon(Icons.Outlined.SystemUpdate, null); Spacer(Modifier.width(8.dp)); Text("Zkontrolovat aktualizace")
             }
             vm.lastCheckMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
@@ -478,17 +473,16 @@ fun InfoScreen(vm: MainViewModel) {
     }
 }
 
-
 @Composable
 private fun InviteSection() {
     val ctx = LocalContext.current
-    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    val clip = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
     val qr = remember { qrBitmap(Updater.apkDirect, 512) }
     Section("Pozvat dalšího uživatele") {
         Text("Pošli odkaz na stažení, nebo nech kamaráda naskenovat QR kód telefonem. Aplikace se mu pak bude sama aktualizovat.")
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Image(
+            Image(
                 qr, "QR kód s odkazem na stažení",
                 Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(10.dp),
             )
@@ -497,7 +491,7 @@ private fun InviteSection() {
             Button(onClick = { Updater.invite(ctx) }, modifier = Modifier.weight(1f).height(48.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.Send, null); Spacer(Modifier.width(8.dp)); Text("Poslat odkaz")
             }
-            OutlinedButton(onClick = { clip.setText(androidx.compose.ui.text.AnnotatedString(Updater.apkDirect)); copied = true }, modifier = Modifier.weight(1f).height(48.dp)) {
+            OutlinedButton(onClick = { clip.setText(AnnotatedString(Updater.apkDirect)); copied = true }, modifier = Modifier.weight(1f).height(48.dp)) {
                 Text(if (copied) "Zkopírováno" else "Kopírovat odkaz")
             }
         }
@@ -505,9 +499,9 @@ private fun InviteSection() {
     }
 }
 
-private fun qrBitmap(text: String, size: Int): androidx.compose.ui.graphics.ImageBitmap {
-    val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size, mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
-    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+private fun qrBitmap(text: String, size: Int): ImageBitmap {
+    val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val px = IntArray(size * size)
     for (y in 0 until size) for (x in 0 until size) px[y * size + x] = if (m.get(x, y)) 0xFF10131A.toInt() else 0xFFFFFFFF.toInt()
     bmp.setPixels(px, 0, size, 0, 0, size, size)

@@ -3,6 +3,7 @@ package cz.ohybacka.geo
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.round
 import kotlin.math.sin
@@ -52,6 +53,10 @@ private class Names(val inn: String, val out: String, val side: String) {
 
 private fun dash(vararg v: Float) = v
 
+private val TAB_DASH = dash(1.5f, 1f)
+private val HIDDEN_DASH = dash(1.2f, 0.8f)
+private val AXIS_DASH = dash(5f, 1.2f, 1f, 1.2f)
+
 /** Zrcadlení přes vodorovnou čáru y = yb; texty vzhůru nohama (po otočení dílu o 180° se čtou správně). */
 private fun mirror(list: List<Prim>, yb: Double): List<Prim> = list.map { p ->
     when (p) {
@@ -67,7 +72,7 @@ private fun mirror(list: List<Prim>, yb: Double): List<Prim> = list.map { p ->
 /** Šablona k obtočení kolem trubky: díl leží mezi křivkami bot(s) a top(s). */
 private fun wrapTemplate(
     pr: Profile, mode: PrintMode, bot: (Double) -> Double, top: (Double) -> Double,
-    title: String, sub: String, names: Names, count: Int,
+    title: String, sub: String, names: Names,
     midZ: Double? = null, topLabel: String? = null, botLabel: String? = null, straight: Boolean = false,
 ): Drawing {
     val pair = mode == PrintMode.PAIR && straight
@@ -92,11 +97,11 @@ private fun wrapTemplate(
     p += Poly(tp + bp.reversed(), stroke = null, fill = Col.FILL, closed = true)
     if (tab > 0) {
         p += Poly(listOf(Pt(x(s1), mt - 3), Pt(x(s1) + tab, mt - 3), Pt(x(s1) + tab, mt + zmax - zmin + 3), Pt(x(s1), mt + zmax - zmin + 3)),
-            stroke = 0xFF888888.toInt(), width = 0.25, dash = dash(1.5f, 1f), fill = Col.TAB, closed = true)
-        texts += Label(x(s1) + tab / 2 + 1.2, mt + (zmax - zmin) / 2, "přesah – podlepit", 2.8, 0xFF555555.toInt(), anchor = Anchor.MIDDLE, rot = 90.0)
+            stroke = Col.EDGE, width = 0.25, dash = TAB_DASH, fill = Col.TAB, closed = true)
+        texts += Label(x(s1) + tab / 2 + 1.2, mt + (zmax - zmin) / 2, "přesah – podlepit", 2.8, Col.NOTE, anchor = Anchor.MIDDLE, rot = 90.0)
         val st = all.filter { it >= s1 - 1e-9 }
-        p += Poly(st.map { Pt(x(it), y(top(it))) }, width = 0.3, dash = dash(1.2f, 0.8f))
-        p += Poly(st.map { Pt(x(it), y(bot(it))) }, width = 0.3, dash = dash(1.2f, 0.8f))
+        p += Poly(st.map { Pt(x(it), y(top(it))) }, width = 0.3, dash = HIDDEN_DASH)
+        p += Poly(st.map { Pt(x(it), y(bot(it))) }, width = 0.3, dash = HIDDEN_DASH)
     }
     for (c in pr.corners) if (c < s1) p += Poly(listOf(Pt(x(c), y(top(c))), Pt(x(c), y(bot(c)))), Col.GREY, 0.25, dash(3f, 1.5f))
     for (m in pr.marks) {
@@ -104,7 +109,7 @@ private fun wrapTemplate(
         val col = if (m.kind == MarkKind.SIDE) Col.BLUE else Col.RED
         val y1 = if (pair) y(top(m.s)) else mt - 4
         val y2 = if (pair) yb else h - mb + 3
-        p += Poly(listOf(Pt(x(m.s), y1), Pt(x(m.s), y2)), col, 0.3, dash(5f, 1.2f, 1f, 1.2f))
+        p += Poly(listOf(Pt(x(m.s), y1), Pt(x(m.s), y2)), col, 0.3, AXIS_DASH)
         val an = when {
             m.s < 1e-6 -> Anchor.START
             abs(m.s - s1) < 1e-6 && tab == 0.0 -> Anchor.END
@@ -136,13 +141,13 @@ private fun wrapTemplate(
         // přesah na lepení u dolní poloviny (po otočení bude u vnitřní strany)
         fun ly(s: Double) = 2 * yb - y(top(s))
         out += Poly(listOf(Pt(x(0.0), yb), Pt(x(0.0) - 12, yb), Pt(x(0.0) - 12, ly(12.0)), Pt(x(0.0), ly(0.0))),
-            0xFF888888.toInt(), 0.25, dash(1.5f, 1f), fill = Col.TAB, closed = true)
-        out += Poly(pr.samples(0.0, 12.0).map { Pt(x(0.0) - it, ly(it)) }, width = 0.3, dash = dash(1.2f, 0.8f))
-        out += Label(x(0.0) - 5, yb + 20, "přesah – podlepit", 2.6, 0xFF555555.toInt(), anchor = Anchor.MIDDLE, rot = -90.0)
+            Col.EDGE, 0.25, TAB_DASH, fill = Col.TAB, closed = true)
+        out += Poly(pr.samples(0.0, 12.0).map { Pt(x(0.0) - it, ly(it)) }, width = 0.3, dash = HIDDEN_DASH)
+        out += Label(x(0.0) - 5, yb + 20, "přesah – podlepit", 2.6, Col.NOTE, anchor = Anchor.MIDDLE, rot = -90.0)
         out += Poly(listOf(Pt(x(0.0) - 12, yb), Pt(x(s1), yb)), width = 0.5)
         out += Label(x(s1) + 1, yb + 1, "✂", 4.0)
     }
-    return Drawing(w, h, out, title, count)
+    return Drawing(w, h, out, title)
 }
 
 private fun profText(t: ProfType, a: Double, b: Double) = when (t) {
@@ -156,7 +161,7 @@ private fun svary(n: Int) = when { n == 1 -> "svar"; n < 5 -> "svary"; else -> "
 fun elbow(pp: ElbowParams): CalcResult {
     val warn = ArrayList<String>()
     // řez nejvýš 60° od kolmice, jinak by šablona nedávala smysl
-    val nMin = kotlin.math.ceil(pp.angle / 120.0 - 1e-9).toInt().coerceAtLeast(1)
+    val nMin = ceil(pp.angle / 120.0 - 1e-9).toInt().coerceAtLeast(1)
     val n = maxOf(pp.welds.coerceIn(1, 20), nMin)
     if (n > pp.welds) warn += "Pro ohyb ${f1(pp.angle)}° jsou potřeba aspoň $nMin ${svary(nMin)}, počítám s $n."
     val pr = Profile(pp.prof, pp.a, pp.b)
@@ -174,10 +179,10 @@ fun elbow(pp: ElbowParams): CalcResult {
     val names = Names("VNITŘNÍ STRANA", "VNĚJŠÍ STRANA", "BOK")
     val draws = ArrayList<Drawing>()
     draws += wrapTemplate(pr, pp.mode, { -tt }, { s -> r * t + x(s) * t },
-        "Koncový segment – vyrobit 2×", "$sub · délka vnitřní ${f1(endIn)} / vnější ${f1(endOut)} mm", names, 2,
+        "Koncový segment – vyrobit 2×", "$sub · délka vnitřní ${f1(endIn)} / vnější ${f1(endOut)} mm", names,
         topLabel = "řez – svar", botLabel = "rovný konec trubky", straight = true)
     if (n > 1) draws += wrapTemplate(pr, pp.mode, { s -> -(r * t + x(s) * t) }, { s -> r * t + x(s) * t },
-        "Střední segment – vyrobit ${n - 1}×", "$sub · délka vnitřní ${f1(midIn)} / vnější ${f1(midOut)} mm", names, n - 1,
+        "Střední segment – vyrobit ${n - 1}×", "$sub · délka vnitřní ${f1(midIn)} / vnější ${f1(midOut)} mm", names,
         midZ = 0.0, topLabel = "řez – svar", botLabel = "řez – svar")
     // boční pohled
     val d = pp.angle * RAD / n
@@ -213,18 +218,7 @@ fun elbow(pp: ElbowParams): CalcResult {
         "Segmenty lze řezat za sebou z jedné trubky: každý další segment se při skládání otočí o 180° kolem své osy.",
         "Slícuj segmenty vnitřní stranou k sobě, nastehuj, zkontroluj úhel ${f1(pp.angle)}° a svař.",
     )
-    val params = listOf(
-        "Profil" to "${profText(pp.prof, pp.a, pp.b)} mm",
-        "Úhel ohybu" to "${f1(pp.angle)}°",
-        "Počet svarů / segmentů" to "$n / ${n + 1}",
-        "Poloměr ohybu (osa)" to "${f1(r)} mm",
-        "Rovný konec" to "${f1(tt)} mm",
-        "Úhel řezu (od kolmice)" to "${f1(cutDeg)}°",
-        "Střední segment vnitřní / vnější" to if (n > 1) "${f1(midIn)} / ${f1(midOut)} mm" else "–",
-        "Koncový segment vnitřní / vnější" to "${f1(endIn)} / ${f1(endOut)} mm",
-        "Délka trubky v ose (řezy za sebou)" to "${f1(tot)} mm",
-    )
-    return CalcResult("Segmentové koleno", draws, warn, stats, polys, steps, params)
+    return CalcResult("Segmentové koleno", draws, warn, stats, polys, steps)
 }
 
 fun tee(pp: TeeParams): CalcResult {
@@ -248,7 +242,7 @@ fun tee(pp: TeeParams): CalcResult {
     val sub = "odbočka ${profText(pp.prof, pp.a, pp.b)} mm na $mainTxt mm · úhel ${f1(pp.angle)}°"
     val draws = ArrayList<Drawing>()
     draws += wrapTemplate(pr, pp.mode, { 0.0 }, { s -> tt(s) - tmin + pp.length },
-        "Odbočka – konec trubky (sedlo)", sub, names, 1,
+        "Odbočka – konec trubky (sedlo)", sub, names,
         topLabel = "řez – svar na hlavní trubku", botLabel = "rovná referenční čára", straight = true)
     // otvor v hlavní trubce
     val pts = samp.map { s ->
@@ -265,9 +259,9 @@ fun tee(pp: TeeParams): CalcResult {
     fun py(v: Double) = m + 10 + (a1 - v)
     val hp = ArrayList<Prim>()
     hp += Poly(listOf(Pt(1.0, 1.0), Pt(wd - 1, 1.0), Pt(wd - 1, hd - 1), Pt(1.0, hd - 1)), 0xFF999999.toInt(), 0.25, dash(2f, 1f), closed = true)
-    hp += Poly(listOf(Pt(2.0, py(0.0)), Pt(wd - 2, py(0.0))), Col.BLUE, 0.3, dash(5f, 1.2f, 1f, 1.2f))
+    hp += Poly(listOf(Pt(2.0, py(0.0)), Pt(wd - 2, py(0.0))), Col.BLUE, 0.3, AXIS_DASH)
     val xa = (if (pp.mainRound) r1 else h1 / 2) * cg / sg
-    hp += Poly(listOf(Pt(px(xa), 2.0), Pt(px(xa), hd - 2)), Col.BLUE, 0.3, dash(5f, 1.2f, 1f, 1.2f))
+    hp += Poly(listOf(Pt(px(xa), 2.0), Pt(px(xa), hd - 2)), Col.BLUE, 0.3, AXIS_DASH)
     if (!pp.mainRound) for (aa in listOf(w1 / 2, -w1 / 2)) if (py(aa) > 2 && py(aa) < hd - 2)
         hp += Poly(listOf(Pt(2.0, py(aa)), Pt(wd - 2, py(aa))), Col.GREY, 0.25, dash(3f, 1.5f))
     hp += Poly(pts.map { Pt(px(it.x), py(it.y)) }, Col.BLACK, 0.5, fill = Col.HOLE, closed = true)
@@ -277,7 +271,7 @@ fun tee(pp: TeeParams): CalcResult {
     hp += Label(px(xa) + 1.2, hd - 4, "osa odbočky", 2.6, Col.BLUE)
     hp += Label(px((x0 + x1) / 2), py((a0 + a1) / 2), "vyříznout", 3.0, Col.RED, bold = true, anchor = Anchor.MIDDLE)
     hp += Label(3.0, hd - 4, "otvor ${f1(x1 - x0)} × ${f1(a1 - a0)} mm (po obvodu)", 2.6, Col.DARK)
-    draws += Drawing(wd, hd, hp, "Otvor v hlavní trubce", 1)
+    draws += Drawing(wd, hd, hp, "Otvor v hlavní trubce")
     // boční pohled
     val ex = pr.ex
     fun p2(t: Double, u: Double) = Pt(t * cg - u * sg, t * sg + u * cg)
@@ -305,12 +299,5 @@ fun tee(pp: TeeParams): CalcResult {
         "${f1(a1 - a0)} mm" to "šířka otvoru po obvodu",
         "${f1(pr.perimeter)} mm" to "obvod odbočky",
     )
-    val params = listOf(
-        "Hlavní trubka" to "$mainTxt mm",
-        "Odbočka" to "${profText(pp.prof, pp.a, pp.b)} mm",
-        "Úhel odbočky" to "${f1(pp.angle)}°",
-        "Hloubka sedla" to "${f1(tmax - tmin)} mm",
-        "Otvor v hlavní trubce" to "${f1(x1 - x0)} × ${f1(a1 - a0)} mm",
-    )
-    return CalcResult("T-spoj (odbočka)", draws, warn, stats, polys, steps, params)
+    return CalcResult("T-spoj (odbočka)", draws, warn, stats, polys, steps)
 }

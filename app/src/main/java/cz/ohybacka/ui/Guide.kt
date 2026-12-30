@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,11 +58,14 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cz.ohybacka.geo.Bounds
 import cz.ohybacka.geo.ElbowParams
+import cz.ohybacka.geo.Pt
 import cz.ohybacka.geo.elbow
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -78,13 +82,15 @@ private val Paper = Color.White
 
 private class Step(val title: String, val text: String, val tip: String? = null, val art: DrawScope.(Float) -> Unit)
 
+private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
 private fun DrawScope.label(text: String, x: Float, y: Float, size: Float = 11f, color: Color = Ink, center: Boolean = false, bold: Boolean = false) {
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    labelPaint.apply {
         this.color = color.toArgb(); textSize = size
         textAlign = if (center) Paint.Align.CENTER else Paint.Align.LEFT
         typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
-    drawContext.canvas.nativeCanvas.drawText(text, x, y, p)
+    drawContext.canvas.nativeCanvas.drawText(text, x, y, labelPaint)
 }
 
 private fun dashed(on: Float = 6f, off: Float = 4f, phase: Float = 0f) = PathEffect.dashPathEffect(floatArrayOf(on, off), phase)
@@ -225,11 +231,10 @@ private val steps: List<Step> = listOf(
         drawRect(Paper, Offset(20f, 20f), Size(260f, 145f))
         drawPath(path, Shade)
         drawPath(path, Ink, style = Stroke(2.5f))
-        val s = t
-        val x = 30f + 230f * s
-        val y = 120f - 80f * (0.5f - 0.5f * cos(2 * PI.toFloat() * s))
-        val slope = 80f * PI.toFloat() * sin(2 * PI.toFloat() * s) / 230f
-        scissors(x, y, -Math.toDegrees(kotlin.math.atan(slope.toDouble())).toFloat(), abs(sin(t * 24f)))
+        val x = 30f + 230f * t
+        val y = 120f - 80f * (0.5f - 0.5f * cos(2 * PI.toFloat() * t))
+        val slope = 80f * PI.toFloat() * sin(2 * PI.toFloat() * t) / 230f
+        scissors(x, y, -Math.toDegrees(atan(slope.toDouble())).toFloat(), abs(sin(t * 24f)))
     },
     Step(
         "5. Omotej šablonu kolem trubky",
@@ -262,10 +267,9 @@ private val steps: List<Step> = listOf(
     ) { t ->
         pipe(20f, 250f, 95f, 45f)
         val x0 = 200f; val x1 = 160f
-        val k = t
-        drawLine(Ink, Offset(x0, 50f), Offset(x0 + (x1 - x0) * k, 50f + 90f * k), 3f, StrokeCap.Round)
+        val mx = x0 + (x1 - x0) * t; val my = 50f + 90f * t
+        drawLine(Ink, Offset(x0, 50f), Offset(mx, my), 3f, StrokeCap.Round)
         drawLine(Ink.copy(alpha = 0.35f), Offset(x0, 50f), Offset(x1, 140f), 1.5f, pathEffect = dashed(4f, 4f))
-        val mx = x0 + (x1 - x0) * k; val my = 50f + 90f * k
         rotate(35f, Offset(mx, my)) {
             drawRect(Color(0xFF263238), Offset(mx - 4f, my - 46f), Size(8f, 40f))
             drawRect(Red, Offset(mx - 4f, my - 52f), Size(8f, 8f))
@@ -280,7 +284,7 @@ private val steps: List<Step> = listOf(
         "Bezpečnost: ochranné brýle nebo štít, rukavice, chrániče sluchu. Brusku drž oběma rukama a nikdy ji nepokládej, dokud se kotouč točí.",
     ) { t ->
         val gap = if (t > 0.85f) (t - 0.85f) * 120f else 0f
-        pipe(20f, 175f - 0f, 95f, 45f, openEnd = false)
+        pipe(20f, 175f, 95f, 45f, openEnd = false)
         translate(gap, 0f) { pipe(175f, 260f, 95f, 45f) }
         val k = (t / 0.85f).coerceAtMost(1f)
         val cx = 200f - 40f * k; val cy = 50f + 90f * k
@@ -359,14 +363,13 @@ private val steps: List<Step> = listOf(
     },
 )
 
-private fun DrawScope.drawElbow(polys: List<List<cz.ohybacka.geo.Pt>>, highlight: Int, flip: Float, weldGlow: Float = 0f) {
-    var x0 = Double.MAX_VALUE; var x1 = -Double.MAX_VALUE; var y0 = Double.MAX_VALUE; var y1 = -Double.MAX_VALUE
-    for (p in polys) for (q in p) { x0 = minOf(x0, q.x); x1 = maxOf(x1, q.x); y0 = minOf(y0, q.y); y1 = maxOf(y1, q.y) }
-    val s = (minOf(260.0 / (x1 - x0), 160.0 / (y1 - y0))).toFloat()
-    val ox = 150f - ((x1 - x0) * s / 2).toFloat()
+private fun DrawScope.drawElbow(polys: List<List<Pt>>, highlight: Int, flip: Float, weldGlow: Float = 0f) {
+    val b = Bounds(polys)
+    val s = minOf(260.0 / (b.x1 - b.x0), 160.0 / (b.y1 - b.y0)).toFloat()
+    val ox = 150f - ((b.x1 - b.x0) * s / 2).toFloat()
     val oy = 10f
-    fun tx(x: Double) = ox + ((x - x0) * s).toFloat()
-    fun ty(y: Double) = oy + ((y1 - y) * s).toFloat()
+    fun tx(x: Double) = ox + ((x - b.x0) * s).toFloat()
+    fun ty(y: Double) = oy + ((b.y1 - y) * s).toFloat()
     polys.forEachIndexed { i, poly ->
         val path = Path()
         val cxs = poly.map { tx(it.x) }.average().toFloat(); val cys = poly.map { ty(it.y) }.average().toFloat()
@@ -380,12 +383,12 @@ private fun DrawScope.drawElbow(polys: List<List<cz.ohybacka.geo.Pt>>, highlight
         drawPath(path, Ink, style = Stroke(1.5f))
     }
     if (weldGlow > 0f) for (i in 1 until polys.size) {
-        val a = polys[i][0]; val b = polys[i][3]
+        val from = polys[i][0]; val to = polys[i][3]
         val n = 7
         for (k in 0..n) {
             val f = k / n.toFloat()
             if (f > weldGlow * 1.2f) continue
-            val x = tx(a.x + (b.x - a.x) * f); val y = ty(a.y + (b.y - a.y) * f)
+            val x = tx(from.x + (to.x - from.x) * f); val y = ty(from.y + (to.y - from.y) * f)
             drawCircle(Color(0xFFFFA000), 3.2f, Offset(x, y))
         }
     }
@@ -404,7 +407,7 @@ fun GuideScreen() {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFF4F6F9)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Canvas(Modifier.fillMaxWidth().aspectRatio(VW / VH).padding(8.dp)) {

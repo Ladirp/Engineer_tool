@@ -1,6 +1,7 @@
 package cz.ohybacka.geo
 
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -14,10 +15,9 @@ data class Mark(val s: Double, val kind: MarkKind)
  * Obvod profilu parametrizovaný délkou oblouku s.
  * s = 0 leží uprostřed "vnitřní" strany (x minimální), x míří k vnější straně ohybu.
  */
-class Profile(val type: ProfType, aIn: Double, bIn: Double) {
-    val a = aIn
-    val b = if (type == ProfType.CTVEREC) aIn else bIn
-    val round = type == ProfType.KRUH
+class Profile(type: ProfType, private val a: Double, bIn: Double) {
+    private val b = if (type == ProfType.CTVEREC) a else bIn
+    private val round = type == ProfType.KRUH
     val perimeter: Double
     val ex: Double
     val ey: Double
@@ -65,7 +65,7 @@ class Profile(val type: ProfType, aIn: Double, bIn: Double) {
     }
 
     fun samples(s0: Double, s1: Double): List<Double> {
-        val n = maxOf(2, kotlin.math.ceil((s1 - s0) / 0.5).toInt())
+        val n = maxOf(2, ceil((s1 - s0) / 0.5).toInt())
         val out = ArrayList<Double>(n + 8)
         for (i in 0..n) out.add(s0 + (s1 - s0) * i / n)
         for (c in corners) for (k in 0..2) {
